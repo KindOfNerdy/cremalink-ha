@@ -4,6 +4,8 @@
 
 ## Eletta Explore fork
 
+[![GitHub stars](https://img.shields.io/github/stars/KindOfNerdy/cremalink-ha?style=social)](https://github.com/KindOfNerdy/cremalink-ha)
+
 This fork adds what the De'Longhi **Eletta Explore** needs over the cloud (it has no LAN mode): commands that reliably reach the machine, counters and care values, brewing with your own values, saving them in the profile, custom recipes and favorites, like in the Coffee Link app. The changes go to [lodzen/cremalink-ha](https://github.com/lodzen/cremalink-ha) and [lodzen/cremalink](https://github.com/lodzen/cremalink) as pull requests, part of them is already merged there. Once everything is upstream, this fork is no longer needed.
 
 Developed with an Eletta Explore (ECAM452). Other machines should work as in the original, but are untested with this fork.
@@ -29,6 +31,8 @@ Developed with an Eletta Explore (ECAM452). Other machines should work as in the
 Already using lodzen's version? Remove it in the Marketplace (or HACS) first, then add this one and restart; your setup stays.
 
 A dashboard card for it: [KindOfNerdy/cremalink-card](https://github.com/KindOfNerdy/cremalink-card). Problems with the fork go to [this repository's issues](https://github.com/KindOfNerdy/cremalink-ha/issues).
+
+If this fork saves you time, a ⭐ on GitHub helps others with an Eletta find it. And if you like, you can [buy me a coffee on Ko-fi](https://ko-fi.com/kindofnerdy) ☕
 
 *Everything below is the original README.*
 
