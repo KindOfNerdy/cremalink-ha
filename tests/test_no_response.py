@@ -1,4 +1,4 @@
-"""The machine counts as not answering when a command brings no new frame."""
+"""The machine counts as not reporting when a command brings no new frame."""
 
 from datetime import UTC, datetime, timedelta
 from unittest.mock import patch
@@ -17,6 +17,7 @@ from tests.helpers import (
     make_entry,
     setup_entities,
 )
+
 
 class _Clock:
     def __init__(self):
@@ -140,3 +141,84 @@ async def test_power_switch_is_unknown_while_not_answering(hass):
     coordinator, power = await _power(hass, "ready")
     coordinator._unanswered = True
     assert power.is_on is None
+
+
+# --- warnings that newer data proves outdated ---------------------------------
+
+
+class _Stats:
+    def __init__(self, level, updated):
+        self.cloud_counters = {"grounds_container_percentage": level}
+        self.data_updated_at = updated
+
+
+def _coordinator_with(hass, *, level, counted_after_frame):
+    frame = datetime.now(UTC) - timedelta(hours=2)
+    coordinator = make_coordinator(hass, make_device())
+    coordinator.data = FakeMonitorData(
+        status_name="ready", received_at=frame, is_waste_container_full=True
+    )
+    delta = timedelta(minutes=30 if counted_after_frame else -30)
+    coordinator.statistics = _Stats(level, (frame + delta).timestamp())
+    return coordinator
+
+
+async def test_emptied_grounds_container_resolves_the_flag(hass):
+    coordinator = _coordinator_with(hass, level=0, counted_after_frame=True)
+    assert coordinator.resolved_flags == {"is_waste_container_full"}
+
+
+async def test_full_level_keeps_the_flag(hass):
+    coordinator = _coordinator_with(hass, level=93, counted_after_frame=True)
+    assert coordinator.resolved_flags == frozenset()
+
+
+async def test_level_older_than_the_frame_proves_nothing(hass):
+    coordinator = _coordinator_with(hass, level=0, counted_after_frame=False)
+    assert coordinator.resolved_flags == frozenset()
+
+
+async def test_grounds_sensor_turns_off_once_emptied(hass):
+    from custom_components.cremalink_ha import binary_sensor as binary_sensor_mod
+
+    frame = datetime.now(UTC) - timedelta(hours=2)
+    monitor = FakeMonitorData(
+        status_name="ready", received_at=frame, is_waste_container_full=True
+    )
+    coordinator, entities = await setup_entities(
+        hass, make_entry(), make_device(), binary_sensor_mod, monitor=monitor
+    )
+    full = next(e for e in entities if e.unique_id == "entry1_is_waste_container_full")
+    assert full.is_on is True
+    coordinator.statistics = _Stats(0, (frame + timedelta(minutes=30)).timestamp())
+    assert full.is_on is False
+
+
+async def test_resolved_flag_does_not_block_a_drink(hass):
+    from custom_components.cremalink_ha.brewing import brew_problems
+
+    coordinator = _coordinator_with(hass, level=0, counted_after_frame=True)
+    assert brew_problems(coordinator.data, {}) != []
+    assert brew_problems(coordinator.data, {}, coordinator.resolved_flags) == []
+
+
+async def test_unreachable_machine_gets_its_own_message(hass):
+    from homeassistant.exceptions import HomeAssistantError
+
+    def fail(_cmd):
+        raise ConnectionError("Could not set app_id, so cannot send command.")
+
+    from custom_components.cremalink_ha import switch as switch_mod
+
+    device = make_device(do=fail)
+    monitor = FakeMonitorData(status_name="in_standby")
+    _, entities = await setup_entities(
+        hass, make_entry(), device, switch_mod, monitor=monitor
+    )
+    power = next(e for e in entities if e.unique_id == "entry1_power")
+    try:
+        await power.async_turn_on()
+    except HomeAssistantError as err:
+        assert err.translation_key == "unreachable"
+    else:
+        raise AssertionError("expected HomeAssistantError")

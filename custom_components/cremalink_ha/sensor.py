@@ -1,7 +1,7 @@
 """Sensor platform for the Cremalink integration."""
 
 import logging
-from datetime import UTC, datetime
+from datetime import datetime
 
 from cremalink.ecam import statistics as ecam_statistics
 from cremalink.ecam.phase import PHASES
@@ -28,7 +28,7 @@ from .const import (
     NO_RESPONSE_STATUS,
     STANDBY_STATUSES,
 )
-from .coordinator import CremalinkCoordinator
+from .coordinator import CremalinkCoordinator, as_utc
 from .registry import remove_entities
 
 _LOGGER = logging.getLogger(__name__)
@@ -281,15 +281,6 @@ class CremalinkSensor(_CremalinkEntityBase, SensorEntity, RestoreEntity):
         return self._restored
 
 
-def _as_utc(value):
-    """Epoch seconds or a datetime (naive = local time) as an aware datetime."""
-    if isinstance(value, (int, float)):
-        return datetime.fromtimestamp(value, UTC)
-    if isinstance(value, datetime):
-        return value.astimezone(UTC) if value.tzinfo else value.astimezone()
-    return None
-
-
 class _TimestampSensor(_CremalinkEntityBase, SensorEntity, RestoreEntity):
     """Diagnostic timestamp that survives restarts.
 
@@ -321,7 +312,7 @@ class _TimestampSensor(_CremalinkEntityBase, SensorEntity, RestoreEntity):
 
     @property
     def native_value(self):
-        value = _as_utc(self._current())
+        value = as_utc(self._current())
         if value is not None:
             self._restored = value
         return self._restored

@@ -12,7 +12,7 @@ from custom_components.cremalink_ha.brewing import (
 )
 from homeassistant.exceptions import HomeAssistantError
 
-from tests.helpers import raises_message, FakeMonitorData
+from tests.helpers import FakeMonitorData, make_coordinator, make_device, raises_message
 
 
 def _monitor(alarms=None, switches=None, **fields):
@@ -93,7 +93,9 @@ def test_unknown_monitor_does_not_block():
 async def test_message_names_the_drink_and_the_reasons(hass):
     monitor = _monitor(switches={"door_opened": True}, is_watertank_empty=True)
     with pytest.raises(HomeAssistantError) as err:
-        await async_raise_brew_problems(hass, None, monitor, {}, 2, "Coffee")
+        coordinator = make_coordinator(hass, make_device(), monitor)
+        coordinator.data = monitor
+        await async_raise_brew_problems(hass, None, coordinator, {}, 2, "Coffee")
     assert err.value.translation_key == "cannot_start"
     assert err.value.translation_placeholders == {
         "drink": "Coffee",

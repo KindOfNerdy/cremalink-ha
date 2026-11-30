@@ -55,10 +55,11 @@ REPAIR_RECONFIGURE_REQUIRED = "reconfigure_required"
 #: bytes — latched values must not surface as live readings (T044/FR-034).
 STANDBY_STATUSES = {"in_standby", "going_to_sleep", "sleeping", "deep_sleep"}
 
-#: Status shown when the machine stopped answering: a command that changes its
-#: state got no new monitor frame, or it claims to be awake for longer than its
-#: auto-off allows. Frames are event-driven, so an old frame alone proves
-#: nothing; the WLAN module was seen hanging this way (live 27.11.2026).
+#: Status shown when the machine stopped reporting its state: a command that
+#: changes it got no new monitor frame, or it claims to be awake for longer
+#: than its auto-off allows. Frames are event-driven, so an old frame alone
+#: proves nothing. Seen live: the machine still carries out commands and
+#: answers reads, only the monitor frames stop until it is power-cycled.
 NO_RESPONSE_STATUS = "no_response"
 
 #: Time a state-changing command (power, brew, stop) gets to produce a new
@@ -71,6 +72,13 @@ AUTO_OFF_MINUTES = {0: 15, 1: 30, 2: 60, 3: 180}
 
 #: Slack on top of the auto-off time before an awake status counts as stale.
 AUTO_OFF_GRACE_MINUTES = 30
+
+#: Monitor flag and the counter that can prove it outdated: a fill level below
+#: the limit, published after the frame, means the grounds container was
+#: emptied since (the machine reported "full" at 72 % and at 93 %).
+GROUNDS_FULL_FLAG = "is_waste_container_full"
+GROUNDS_LEVEL_COUNTER = "grounds_container_percentage"
+GROUNDS_EMPTIED_BELOW = 50
 
 #: Statuses in which the machine cannot start a drink (asleep or still waking).
 NOT_READY_STATUSES = STANDBY_STATUSES | {"waking_up"}

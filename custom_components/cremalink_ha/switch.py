@@ -22,6 +22,7 @@ from .brewing import (
     async_raise_brew_problems,
     is_brewing,
     machine_error,
+    unreachable_error,
     raise_unless_ready,
 )
 from .const import (
@@ -149,7 +150,7 @@ class CremalinkPowerSwitch(CoordinatorEntity[CremalinkCoordinator], SwitchEntity
         try:
             await self.hass.async_add_executor_job(self.device.do, command)
         except (OSError, TimeoutError, RuntimeError, ValueError) as err:
-            raise HomeAssistantError(
+            raise unreachable_error(err) or HomeAssistantError(
                 f"Could not send '{command}' to the machine: {err}"
             ) from err
         if self._reported_on() != target:
@@ -400,7 +401,7 @@ class CremalinkBrewSwitch(CoordinatorEntity[CremalinkCoordinator], SwitchEntity)
         values = dict(getattr(self.session.params, "values", None) or {})
         values.update(self.session.overrides)
         await async_raise_brew_problems(
-            self.hass, self.device, data, values, beverage_id
+            self.hass, self.device, self.coordinator, values, beverage_id
         )
         await self._async_command(
             True,
@@ -427,9 +428,11 @@ class CremalinkBrewSwitch(CoordinatorEntity[CremalinkCoordinator], SwitchEntity)
         self.async_write_ha_state()
         try:
             await self.hass.async_add_executor_job(call)
-        except Exception:
+        except Exception as err:
             self._pending = None
             self.async_write_ha_state()
+            if (unreachable := unreachable_error(err)) is not None:
+                raise unreachable from err
             raise
         self.coordinator.expect_reply()
         await self.coordinator.async_request_refresh()

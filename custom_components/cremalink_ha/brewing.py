@@ -55,6 +55,15 @@ def machine_error(key: str, **placeholders: Any) -> HomeAssistantError:
     )
 
 
+def unreachable_error(err: Exception) -> HomeAssistantError | None:
+    """The message for a command that could not reach the machine, else None.
+
+    The library raises ``ConnectionError`` when the machine does not confirm
+    the registration a command needs (e.g. while it is offline).
+    """
+    return machine_error("unreachable") if isinstance(err, ConnectionError) else None
+
+
 def raise_unless_ready(data: Any, *, idle: bool = True) -> None:
     """Refuse a command while the machine is off (or, with ``idle``, busy)."""
     if getattr(data, "status_name", None) in NOT_READY_STATUSES:
@@ -219,15 +228,16 @@ def brew_problems(
 ) -> list[str]:
     """Why the machine cannot make the drink now, as translation keys (empty when it can).
 
-    ``excluded`` bits (see :func:`excluded_bits`) never block: on the Eletta
-    alarm 16 does not mean "tank too full" and stays set while it can brew.
+    ``excluded`` flags and bits never block: those the model rules out (see
+    :func:`excluded_bits`; on the Eletta alarm 16 does not mean "tank too
+    full") and those newer data proves outdated (``resolved_flags``).
     """
     if monitor is None:
         return []
     problems = [
         _sensor_name(key)
         for key in _BLOCKING_FLAGS
-        if getattr(monitor, key, None) is True
+        if getattr(monitor, key, None) is True and key not in excluded
     ]
     switches = _bits(monitor, "switch_states")
     problems += [
@@ -276,13 +286,14 @@ async def _async_texts(hass: HomeAssistant, keys: list[str]) -> list[str]:
 async def async_raise_brew_problems(
     hass: HomeAssistant,
     device: Any,
-    data: Any,
+    coordinator: Any,
     values: Mapping[int, int] | None,
     beverage_id: int,
     label: str | None = None,
 ) -> None:
     """Stop before sending, as the app does, when the drink cannot start."""
-    problems = brew_problems(data, values, excluded_bits(device))
+    excluded = excluded_bits(device) | coordinator.resolved_flags
+    problems = brew_problems(coordinator.data, values, excluded)
     if not problems:
         return
     if label is None:

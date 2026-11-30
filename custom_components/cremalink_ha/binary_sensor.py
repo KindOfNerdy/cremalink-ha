@@ -199,6 +199,8 @@ class CremalinkBinarySensor(
                 return False
             return self._standby_cache
         value = self._read()
+        if value and self._key in self.coordinator.resolved_flags:
+            value = False  # newer data shows it is over
         if value is not None:
             self._standby_cache = value
         return value

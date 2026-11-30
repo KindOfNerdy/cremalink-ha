@@ -278,7 +278,7 @@
           "preparing_chocolate": "Macht Schokolade",
           "preparing_milk_alt": "Macht Milch",
           "unknown_29": "Beschäftigt",
-          "no_response": "Antwortet nicht"
+          "no_response": "Meldet sich nicht"
         }
       },
       "cremalink_accessory_name": {
@@ -490,6 +490,9 @@
     }
   },
   "exceptions": {
+    "unreachable": {
+      "message": "Die Maschine antwortet gerade nicht. Versuch es in ein paar Minuten nochmal."
+    },
     "not_ready": {
       "message": "Die Maschine schläft, weck sie erst auf."
     },

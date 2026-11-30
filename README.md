@@ -110,13 +110,17 @@ integration exposes:
   updated" shows when the cloud last received the counters. Counters
   reach the cloud only now and then, so this tells how old they are.
   Both keep their last value while the machine sleeps or is unreachable.
-- **"Not answering" status**: the status sensor switches to "Not answering"
+- **"Not reporting" status**: the status sensor switches to "Not reporting"
   (and the power switch to unknown) when a power, brew or stop command
   brings no new status from the machine within 90 seconds, or when it
   claims to be awake for longer than its auto-off time plus 30 minutes.
-  The next status the machine sends ends it. This happens when the
-  machine's WLAN module hangs; switching the machine off and on at the
-  mains switch brings it back.
+  The machine then usually still carries out commands, it just no longer
+  says what it is doing; warnings keep their last value. The next status
+  it sends ends this; switching the machine off and on at the mains
+  switch brings the reports back.
+- **Grounds container**: its warning also clears when the fill level among
+  the counters drops after the last status, so it does not stay on while
+  the machine is not reporting.
 - **Profile select**: lists the occupied machine profiles by name;
   changing it sends a session-gated `0xA9` write — the entity only
   shows machine-confirmed selections. The machine's own selected

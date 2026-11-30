@@ -3,7 +3,7 @@
 import asyncio
 import logging
 import time
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from functools import partial
 
 from cremalink.domain.device import Device
@@ -17,6 +17,9 @@ from .const import (
     AUTO_OFF_GRACE_MINUTES,
     AUTO_OFF_MINUTES,
     DOMAIN,
+    GROUNDS_EMPTIED_BELOW,
+    GROUNDS_FULL_FLAG,
+    GROUNDS_LEVEL_COUNTER,
     REPLY_TIMEOUT_SECONDS,
     STANDBY_STATUSES,
 )
@@ -62,6 +65,15 @@ DEFAULT_FAILURE_THRESHOLD = 5
 #: lost reply must not count as a refresh failure.
 MONITOR_ATTEMPTS = 3
 MONITOR_RETRY_DELAY = 0.7
+
+
+def as_utc(value):
+    """Epoch seconds or a datetime (naive = local time) as an aware datetime."""
+    if isinstance(value, (int, float)):
+        return datetime.fromtimestamp(value, UTC)
+    if isinstance(value, datetime):
+        return value.astimezone(UTC) if value.tzinfo else value.astimezone()
+    return None
 
 
 class CremalinkCoordinator(DataUpdateCoordinator[MonitorView]):
@@ -142,20 +154,35 @@ class CremalinkCoordinator(DataUpdateCoordinator[MonitorView]):
 
     @property
     def no_response(self) -> bool:
-        """True while the machine does not answer (see ``NO_RESPONSE_STATUS``)."""
+        """True while the machine does not report (see ``NO_RESPONSE_STATUS``)."""
         return self._unanswered or self._awake_too_long()
+
+    @property
+    def resolved_flags(self) -> frozenset[str]:
+        """Monitor flags that newer data proves outdated.
+
+        Warnings are bits of the monitor frame and only the next frame clears
+        them. The grounds container also has a fill level among the counters,
+        which keep arriving while the frames hang: a low level published after
+        the frame means it was emptied.
+        """
+        frame = as_utc(getattr(self.data, "received_at", None))
+        counted = as_utc(getattr(self.statistics, "data_updated_at", None))
+        if frame is None or counted is None or counted <= frame:
+            return frozenset()
+        counters = getattr(self.statistics, "cloud_counters", None) or {}
+        level = counters.get(GROUNDS_LEVEL_COUNTER)
+        if isinstance(level, (int, float)) and level < GROUNDS_EMPTIED_BELOW:
+            return frozenset({GROUNDS_FULL_FLAG})
+        return frozenset()
 
     def _awake_too_long(self) -> bool:
         """An awake status older than auto-off + grace cannot be current."""
         data = self.data
         status = getattr(data, "status_name", None)
-        frame = getattr(data, "received_at", None)
-        if status is None or status in STANDBY_STATUSES:
+        frame = as_utc(getattr(data, "received_at", None))
+        if status is None or status in STANDBY_STATUSES or frame is None:
             return False
-        if not isinstance(frame, datetime):
-            return False
-        if frame.tzinfo is None:
-            frame = frame.astimezone()
         index = (self.settings or {}).get("auto_off")
         minutes = AUTO_OFF_MINUTES.get(index, max(AUTO_OFF_MINUTES.values()))
         limit = timedelta(minutes=minutes + AUTO_OFF_GRACE_MINUTES)
@@ -178,7 +205,7 @@ class CremalinkCoordinator(DataUpdateCoordinator[MonitorView]):
             self._unanswered_frame = frame
             _LOGGER.warning(
                 "No new status from the machine %s s after a command; "
-                "showing it as not answering until it reports again",
+                "showing it as not reporting until it does again",
                 REPLY_TIMEOUT_SECONDS,
             )
 

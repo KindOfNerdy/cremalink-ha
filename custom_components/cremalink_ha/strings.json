@@ -404,7 +404,7 @@
           "preparing_chocolate": "Making chocolate",
           "preparing_milk_alt": "Making milk",
           "unknown_29": "Busy",
-          "no_response": "Not answering"
+          "no_response": "Not reporting"
         }
       },
       "cremalink_accessory_name": {
@@ -616,6 +616,9 @@
     }
   },
   "exceptions": {
+    "unreachable": {
+      "message": "The machine is not answering right now. Try again in a few minutes."
+    },
     "not_ready": {
       "message": "The machine is asleep; wake it up first."
     },

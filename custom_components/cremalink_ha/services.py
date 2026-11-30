@@ -53,6 +53,7 @@ from .brewing import (
     custom_icons,
     custom_names,
     machine_error,
+    unreachable_error,
     raise_unless_ready,
     resolve_beverage,
     stored_params,
@@ -221,7 +222,7 @@ async def _async_machine_job(hass: HomeAssistant, failure: Failure, func, *args)
 
 def _failure_error(failure: Failure, err: Exception) -> HomeAssistantError:
     key, placeholders = failure
-    return machine_error(key, **placeholders, error=err)
+    return unreachable_error(err) or machine_error(key, **placeholders, error=err)
 
 
 def _raise_unless_confirmed(confirmed, key: str, **placeholders: Any) -> None:
@@ -302,7 +303,7 @@ async def _async_brew(hass: HomeAssistant, call: ServiceCall) -> None:
     await async_raise_brew_problems(
         hass,
         device,
-        coordinator.data,
+        coordinator,
         {**params.values, **overrides},
         beverage_id,
         label,
@@ -393,7 +394,7 @@ async def _async_save_recipe(hass: HomeAssistant, call: ServiceCall) -> None:
     beverage_id = CUSTOM_BASE + slot
     if brew:
         await async_raise_brew_problems(
-            hass, device, coordinator.data, values, beverage_id, name
+            hass, device, coordinator, values, beverage_id, name
         )
 
     def _save(confirm: bool) -> bool:
@@ -464,7 +465,7 @@ async def _async_save_drink(hass: HomeAssistant, call: ServiceCall) -> None:
     if brew:
         # Checked before saving, so a drink that cannot start is not half done.
         await async_raise_brew_problems(
-            hass, device, coordinator.data, values, beverage_id, label
+            hass, device, coordinator, values, beverage_id, label
         )
 
     def _save(confirm: bool) -> bool:
