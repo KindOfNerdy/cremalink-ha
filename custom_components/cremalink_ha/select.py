@@ -285,6 +285,7 @@ class CremalinkProfileSelect(_BaseSelect, RestoreEntity):
         index = self._slots.get(option)
         if index is None:
             raise ValueError(f"unknown profile option {option!r}")
+        self.coordinator.note_activity()
         try:
             ok = await self.hass.async_add_executor_job(
                 self.device.select_profile, index
@@ -495,6 +496,8 @@ class CremalinkRecipeSelect(_BaseSelect, RestoreEntity):
         beverage_id = self._options.get(option)
         if beverage_id is None:
             raise ValueError(f"unknown recipe option {option!r}")
+        # Choosing a drink comes before brewing it: register in time.
+        self.coordinator.note_activity()
         self.session.select(beverage_id)
         self.async_write_ha_state()
         await self.session.async_ensure_params(self.hass, self.coordinator)
@@ -579,6 +582,7 @@ class CremalinkSettingSelect(_BaseSelect, RestoreEntity):
         )
         if index is None:
             raise ValueError(f"unknown option {option!r} for {self._key}")
+        self.coordinator.note_activity()
         try:
             ok = await self.hass.async_add_executor_job(
                 self.device.set_setting, self._key, index
@@ -690,6 +694,7 @@ class CremalinkBeanSelect(_BaseSelect, RestoreEntity):
         selected = next((s for s in self._systems if s.name == option), None)
         if selected is None:
             raise ValueError(f"unknown bean-system option {option!r}")
+        self.coordinator.note_activity()
         ok = await self.hass.async_add_executor_job(
             self.device.select_bean_system, selected.slot
         )

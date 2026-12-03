@@ -1,9 +1,14 @@
 """Actions that read, create, change and delete custom recipes (ingredients like the app)."""
 
+import time
+
 import pytest
 from cremalink.domain.device import RecipeParams
 from custom_components.cremalink_ha import select as select_mod
-from custom_components.cremalink_ha.const import DOMAIN
+from custom_components.cremalink_ha.const import (
+    DOMAIN,
+    KEEP_ALIVE_AFTER_ACTIVITY_SECONDS,
+)
 from custom_components.cremalink_ha.services import async_setup_services
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import device_registry as dr
@@ -319,3 +324,35 @@ class TestRefreshAfterWrite:
         later[0][1](None)
         await hass.async_block_till_done()
         assert len(reads) == 2
+
+
+async def test_an_action_keeps_the_registration_warm(hass):
+    # Every action counts as use of the machine, like the open app.
+    device_id, _, _ = await _setup(hass)
+    data = next(iter(hass.data[DOMAIN].values()))
+    assert data["coordinator"]._keep_alive_until == 0.0
+
+    before = time.monotonic()
+    await _save(hass, device_id, water=50)
+
+    until = data["coordinator"]._keep_alive_until
+    assert until >= before + KEEP_ALIVE_AFTER_ACTIVITY_SECONDS
+
+
+async def test_refreshing_the_recipe_list_is_no_use(hass):
+    # A pure read, e.g. from an automation, must not keep the machine registered.
+    device_id, _, _ = await _setup(hass)
+    data = next(iter(hass.data[DOMAIN].values()))
+    refreshed = []
+
+    async def _refresh():
+        refreshed.append(1)
+
+    data["refresh_catalog"] = _refresh
+
+    await hass.services.async_call(
+        DOMAIN, "refresh_recipes", {"device_id": device_id}, blocking=True
+    )
+
+    assert refreshed == [1]
+    assert data["coordinator"]._keep_alive_until == 0.0

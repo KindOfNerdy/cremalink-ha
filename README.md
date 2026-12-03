@@ -113,11 +113,16 @@ integration exposes:
 - **"Not reporting" status**: the status sensor switches to "Not reporting"
   (and the power switch to unknown) when a power, brew or stop command
   brings no new status from the machine within 90 seconds, or when it
-  claims to be awake for longer than its auto-off time plus 30 minutes.
+  claims to be awake for longer than its auto-off time plus 5 minutes.
   The machine then usually still carries out commands, it just no longer
   says what it is doing; warnings keep their last value. The next status
   it sends ends this; switching the machine off and on at the mains
   switch brings the reports back.
+- **Connection to the machine** (cloud): like the app, which only stays
+  connected while it is open, Home Assistant keeps its connection to the
+  machine alive for 10 minutes after a command, an action or choosing or
+  adjusting a drink, then lets it lapse. The first command after a longer
+  break connects again first and can take up to about half a minute.
 - **Grounds container**: its warning also clears when the fill level among
   the counters drops after the last status, so it does not stay on while
   the machine is not reporting.

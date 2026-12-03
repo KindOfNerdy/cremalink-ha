@@ -67,11 +67,18 @@ NO_RESPONSE_STATUS = "no_response"
 #: 30 s, a brew ~28 s); the app waits up to 60 s for power-on.
 REPLY_TIMEOUT_SECONDS = 90
 
+#: How long after the last command or recipe choice the app-id registration
+#: is kept warm. Like the app, which refreshes it only while it is open, so
+#: nothing is sent to a machine nobody uses.
+KEEP_ALIVE_AFTER_ACTIVITY_SECONDS = 10 * 60
+
 #: Auto-off option index -> minutes (param 0x003E). Unknown index: the longest.
 AUTO_OFF_MINUTES = {0: 15, 1: 30, 2: 60, 3: 180}
 
 #: Slack on top of the auto-off time before an awake status counts as stale.
-AUTO_OFF_GRACE_MINUTES = 30
+#: Any use at the machine sends a frame and restarts the timer, so a few
+#: minutes are enough; the auto-off itself normally reports "going to sleep".
+AUTO_OFF_GRACE_MINUTES = 5
 
 #: Monitor flag and the counter that can prove it outdated: a fill level below
 #: the limit, published after the frame, means the grounds container was

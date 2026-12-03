@@ -84,7 +84,7 @@ async def test_next_frame_ends_no_response(hass):
 async def test_awake_longer_than_auto_off_is_no_response(hass):
     coordinator = make_coordinator(hass, make_device())
     coordinator.settings = {"auto_off": 0}  # 15 min
-    old = datetime.now(UTC) - timedelta(minutes=50)
+    old = datetime.now(UTC) - timedelta(minutes=21)
     coordinator.data = FakeMonitorData(status_name="ready", received_at=old)
     assert coordinator.no_response
     coordinator.settings = {"auto_off": 3}  # 3 h
@@ -222,3 +222,11 @@ async def test_unreachable_machine_gets_its_own_message(hass):
         assert err.translation_key == "unreachable"
     else:
         raise AssertionError("expected HomeAssistantError")
+
+
+async def test_awake_within_auto_off_and_grace_is_fine(hass):
+    coordinator = make_coordinator(hass, make_device())
+    coordinator.settings = {"auto_off": 0}  # 15 min
+    recent = datetime.now(UTC) - timedelta(minutes=19)
+    coordinator.data = FakeMonitorData(status_name="ready", received_at=recent)
+    assert not coordinator.no_response

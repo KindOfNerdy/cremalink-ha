@@ -276,6 +276,7 @@ class CremalinkSettingSwitch(
 
     async def _async_set(self, on):
         """Write the flag, showing the requested value until confirmed."""
+        self.coordinator.note_activity()
         self._pending = on
         self.async_write_ha_state()
         try:

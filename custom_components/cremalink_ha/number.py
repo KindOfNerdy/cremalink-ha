@@ -169,5 +169,7 @@ class CremalinkParamNumber(CoordinatorEntity[CremalinkCoordinator], NumberEntity
         bound = self._bound
         if bound is not None:
             raw = max(bound[0], min(bound[2], raw))
+        # Adjusting a drink comes before brewing it: register in time.
+        self.coordinator.note_activity()
         self.session.set_override(self._param_id, raw)
         self.async_write_ha_state()

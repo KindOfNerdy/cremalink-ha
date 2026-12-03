@@ -20,6 +20,7 @@ from .const import (
     GROUNDS_EMPTIED_BELOW,
     GROUNDS_FULL_FLAG,
     GROUNDS_LEVEL_COUNTER,
+    KEEP_ALIVE_AFTER_ACTIVITY_SECONDS,
     REPLY_TIMEOUT_SECONDS,
     STANDBY_STATUSES,
 )
@@ -140,6 +141,18 @@ class CremalinkCoordinator(DataUpdateCoordinator[MonitorView]):
         # Frame time that a command found unanswered; cleared by any newer frame.
         self._unanswered_frame: object | None = None
         self._unanswered = False
+        # Monotonic end of the window after a command in which the app-id
+        # registration is kept warm (see ``note_activity``).
+        self._keep_alive_until = 0.0
+
+    def note_activity(self) -> None:
+        """Note a command or a step towards one (choosing a recipe).
+
+        Like the app, which refreshes the registration only while it is open,
+        the registration is kept warm for a while after this and then left to
+        lapse; the next command registers again.
+        """
+        self._keep_alive_until = time.monotonic() + KEEP_ALIVE_AFTER_ACTIVITY_SECONDS
 
     def expect_reply(self) -> None:
         """Note a command that must change the machine's state.
@@ -147,6 +160,7 @@ class CremalinkCoordinator(DataUpdateCoordinator[MonitorView]):
         Without a new monitor frame within ``REPLY_TIMEOUT_SECONDS`` the
         machine counts as not answering until the next frame arrives.
         """
+        self.note_activity()
         if self._reply_watch is not None:
             return  # the first command's deadline stands
         frame = getattr(self.data, "received_at", None)
@@ -219,16 +233,8 @@ class CremalinkCoordinator(DataUpdateCoordinator[MonitorView]):
 
     async def _async_slow_lanes(self) -> None:
         """Keep registration warm, profile read-back, settings and statistics."""
-        # A gated keep-alive stops the app-id registration lapsing while the
-        # machine is awake (a plain monitor poll does not keep it warm), so a
-        # command never has to re-register from cold and be ignored. It is a
-        # no-op until the registration is close to lapsing. A sleeping machine
-        # lets it lapse anyway and the wake command re-registers, so skip it.
         keep_alive = getattr(self.device, "keep_registration_alive", None)
-        if (
-            keep_alive is not None
-            and getattr(self.data, "status_name", None) not in STANDBY_STATUSES
-        ):
+        if keep_alive is not None and self._keep_alive_due():
             try:
                 await self.hass.async_add_executor_job(keep_alive)
             except (OSError, ValueError, RuntimeError) as err:
@@ -242,6 +248,19 @@ class CremalinkCoordinator(DataUpdateCoordinator[MonitorView]):
         await self._async_fetch_settings()
         await self._async_fetch_statistics()
         self.async_update_listeners()
+
+    def _keep_alive_due(self) -> bool:
+        """Keep the app-id registration warm only shortly after a command.
+
+        A gated keep-alive stops the registration lapsing (a plain monitor
+        poll does not), so a follow-up command lands at once instead of
+        registering first. Like the app it runs only for a while after use,
+        never for a sleeping machine (the wake command registers) and never
+        while the machine does not report – then it may long be off.
+        """
+        if time.monotonic() >= self._keep_alive_until or self.no_response:
+            return False
+        return getattr(self.data, "status_name", None) not in STANDBY_STATUSES
 
     async def async_shutdown(self) -> None:
         """Cancel a running slow-lane round on unload."""

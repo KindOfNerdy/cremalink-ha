@@ -200,6 +200,13 @@ def _entry_data(hass: HomeAssistant, device_id: str) -> dict:
     raise ServiceValidationError(f"No Cremalink machine for device {device_id}")
 
 
+def _machine_in_use(hass: HomeAssistant, call: ServiceCall) -> dict:
+    """Entry data for an action that uses the machine (keeps it registered)."""
+    data = _entry_data(hass, call.data[ATTR_DEVICE_ID])
+    data["coordinator"].note_activity()
+    return data
+
+
 #: A failure message: translation key and placeholders (``error`` is added).
 Failure = tuple[str, dict[str, Any]]
 
@@ -283,7 +290,7 @@ async def _async_save(
 
 
 async def _async_brew(hass: HomeAssistant, call: ServiceCall) -> None:
-    data = _entry_data(hass, call.data[ATTR_DEVICE_ID])
+    data = _machine_in_use(hass, call)
     device, coordinator = data["device"], data["coordinator"]
     raise_unless_ready(coordinator.data)
     beverage_id = resolve_beverage(device, call.data[ATTR_BEVERAGE])
@@ -313,7 +320,7 @@ async def _async_brew(hass: HomeAssistant, call: ServiceCall) -> None:
 
 
 async def _async_set_favorites(hass: HomeAssistant, call: ServiceCall) -> None:
-    data = _entry_data(hass, call.data[ATTR_DEVICE_ID])
+    data = _machine_in_use(hass, call)
     device, coordinator = data["device"], data["coordinator"]
     raise_unless_ready(coordinator.data, idle=False)
     drinks = call.data[ATTR_FAVORITES]
@@ -361,7 +368,7 @@ def _stored_ingredients(device, slot: int) -> Ingredients:
 
 
 async def _async_save_recipe(hass: HomeAssistant, call: ServiceCall) -> None:
-    data = _entry_data(hass, call.data[ATTR_DEVICE_ID])
+    data = _machine_in_use(hass, call)
     device, coordinator = data["device"], data["coordinator"]
     brew = call.data[ATTR_BREW]
     # Like the app: recipes are saved only while the machine is ready and idle.
@@ -436,7 +443,7 @@ async def _async_save_recipe(hass: HomeAssistant, call: ServiceCall) -> None:
 
 async def _async_save_drink(hass: HomeAssistant, call: ServiceCall) -> None:
     """Keep changed values of a standard drink in the active profile (app: save)."""
-    data = _entry_data(hass, call.data[ATTR_DEVICE_ID])
+    data = _machine_in_use(hass, call)
     device, coordinator = data["device"], data["coordinator"]
     raise_unless_ready(coordinator.data)
     beverage_id = resolve_beverage(device, call.data[ATTR_BEVERAGE])
@@ -500,7 +507,7 @@ async def _async_save_drink(hass: HomeAssistant, call: ServiceCall) -> None:
 
 async def _async_get_recipe(hass: HomeAssistant, call: ServiceCall) -> dict:
     """The stored ingredients of a custom place (for the card's form)."""
-    data = _entry_data(hass, call.data[ATTR_DEVICE_ID])
+    data = _machine_in_use(hass, call)
     device = data["device"]
     slot = call.data[ATTR_SLOT]
     current = await _async_machine_job(
@@ -524,7 +531,7 @@ async def _async_get_recipe(hass: HomeAssistant, call: ServiceCall) -> dict:
 
 
 async def _async_delete_recipe(hass: HomeAssistant, call: ServiceCall) -> None:
-    data = _entry_data(hass, call.data[ATTR_DEVICE_ID])
+    data = _machine_in_use(hass, call)
     device, coordinator = data["device"], data["coordinator"]
     raise_unless_ready(coordinator.data)
     slot = call.data[ATTR_SLOT]
