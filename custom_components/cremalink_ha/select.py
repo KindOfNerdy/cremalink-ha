@@ -293,7 +293,7 @@ class CremalinkProfileSelect(_BaseSelect, RestoreEntity):
         index = self._slots.get(option)
         if index is None:
             raise ValueError(f"unknown profile option {option!r}")
-        self.coordinator.note_activity()
+        self.coordinator.start_command()
         try:
             ok = await self.hass.async_add_executor_job(
                 self.device.select_profile, index
@@ -600,7 +600,7 @@ class CremalinkSettingSelect(_BaseSelect, RestoreEntity):
         )
         if index is None:
             raise ValueError(f"unknown option {option!r} for {self._key}")
-        self.coordinator.note_activity()
+        self.coordinator.start_command()
         try:
             ok = await self.hass.async_add_executor_job(
                 self.device.set_setting, self._key, index
@@ -712,7 +712,7 @@ class CremalinkBeanSelect(_BaseSelect, RestoreEntity):
         selected = next((s for s in self._systems if s.name == option), None)
         if selected is None:
             raise ValueError(f"unknown bean-system option {option!r}")
-        self.coordinator.note_activity()
+        self.coordinator.start_command()
         ok = await self.hass.async_add_executor_job(
             self.device.select_bean_system, selected.slot
         )

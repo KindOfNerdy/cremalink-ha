@@ -288,6 +288,7 @@
     "binary_sensor": {
       "is_busy": { "name": "Busy" },
       "is_idle": { "name": "Idle" },
+      "cloud_connection": { "name": "Wi-Fi connection" },
       "is_watertank_open": { "name": "Water Tank Open" },
       "is_watertank_empty": { "name": "Refill water" },
       "is_waste_container_full": { "name": "Empty the grounds container" },
@@ -404,7 +405,8 @@
           "preparing_chocolate": "Making chocolate",
           "preparing_milk_alt": "Making milk",
           "unknown_29": "Busy",
-          "no_response": "Not reporting"
+          "no_response": "Not reporting",
+          "offline": "Offline"
         }
       },
       "cremalink_accessory_name": {
@@ -616,6 +618,9 @@
     }
   },
   "exceptions": {
+    "offline": {
+      "message": "The machine is not connected to Wi-Fi right now. Try again in a moment."
+    },
     "unreachable": {
       "message": "The machine is not answering right now. Try again in a few minutes."
     },

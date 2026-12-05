@@ -26,6 +26,7 @@ from .const import (
     CONNECTION_CLOUD,
     DOMAIN,
     NO_RESPONSE_STATUS,
+    OFFLINE_STATUS,
     STANDBY_STATUSES,
 )
 from .coordinator import CremalinkCoordinator, as_utc
@@ -171,7 +172,7 @@ def _sensor_options(key: str, enum: dict) -> list[str] | None:
         return list(PHASES)
     options = sorted(set(enum.values()))
     if key == "status_name" and options:
-        options.append(NO_RESPONSE_STATUS)
+        options += [NO_RESPONSE_STATUS, OFFLINE_STATUS]
     return options or None
 
 
@@ -267,6 +268,8 @@ class CremalinkSensor(_CremalinkEntityBase, SensorEntity, RestoreEntity):
     def native_value(self):
         """Return the value of the sensor."""
         value = getattr(self.coordinator.data, self._key, None)
+        if self._key == "status_name" and self.coordinator.offline:
+            return OFFLINE_STATUS  # the cloud has lost the Wi-Fi module
         if self._key == "status_name" and self.coordinator.no_response:
             return NO_RESPONSE_STATUS  # not remembered: a new frame ends it
         if self._key == "drink_phase":

@@ -62,6 +62,15 @@ STANDBY_STATUSES = {"in_standby", "going_to_sleep", "sleeping", "deep_sleep"}
 #: answers reads, only the monitor frames stop until it is power-cycled.
 NO_RESPONSE_STATUS = "no_response"
 
+#: Status shown while the cloud reports the machine's Wi-Fi module offline
+#: (e.g. a Wi-Fi outage): commands cannot reach it, its status is old. The
+#: app shows the machine as offline on the same cloud state.
+OFFLINE_STATUS = "offline"
+
+#: How often the cloud connection state of the Wi-Fi module is read again
+#: (one cloud request; the machine is not contacted).
+CONNECTION_CHECK_SECONDS = 60
+
 #: Time a state-changing command (power, brew, stop) gets to produce a new
 #: monitor frame. The machine answers within ~30 s over the cloud (waking up
 #: 30 s, a brew ~28 s); the app waits up to 60 s for power-on.

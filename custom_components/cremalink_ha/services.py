@@ -201,9 +201,9 @@ def _entry_data(hass: HomeAssistant, device_id: str) -> dict:
 
 
 def _machine_in_use(hass: HomeAssistant, call: ServiceCall) -> dict:
-    """Entry data for an action that uses the machine (keeps it registered)."""
+    """Entry data for an action that sends to the machine (refused while offline)."""
     data = _entry_data(hass, call.data[ATTR_DEVICE_ID])
-    data["coordinator"].note_activity()
+    data["coordinator"].start_command()
     return data
 
 
@@ -512,7 +512,9 @@ async def _async_save_drink(hass: HomeAssistant, call: ServiceCall) -> None:
 
 async def _async_get_recipe(hass: HomeAssistant, call: ServiceCall) -> dict:
     """The stored ingredients of a custom place (for the card's form)."""
-    data = _machine_in_use(hass, call)
+    # Read from the cloud copy, so it also works while the machine is offline.
+    data = _entry_data(hass, call.data[ATTR_DEVICE_ID])
+    data["coordinator"].note_activity()
     device = data["device"]
     slot = call.data[ATTR_SLOT]
     current = await _async_machine_job(

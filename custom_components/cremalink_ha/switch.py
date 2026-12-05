@@ -121,7 +121,7 @@ class CremalinkPowerSwitch(CoordinatorEntity[CremalinkCoordinator], SwitchEntity
     def _reported_on(self) -> bool | None:
         if not self.coordinator.data or not self.coordinator.data.status_name:
             return None
-        if self.coordinator.no_response:
+        if self.coordinator.no_response or self.coordinator.offline:
             return None  # the last reported state is not trustworthy
         return self.coordinator.data.status_name.lower() not in {"standby"} | (
             STANDBY_STATUSES - {"going_to_sleep"}
@@ -147,6 +147,7 @@ class CremalinkPowerSwitch(CoordinatorEntity[CremalinkCoordinator], SwitchEntity
         return super().available
 
     async def _async_power(self, command: str, target: bool) -> None:
+        self.coordinator.start_command()
         try:
             await self.hass.async_add_executor_job(self.device.do, command)
         except (OSError, TimeoutError, RuntimeError, ValueError) as err:
@@ -276,7 +277,7 @@ class CremalinkSettingSwitch(
 
     async def _async_set(self, on):
         """Write the flag, showing the requested value until confirmed."""
-        self.coordinator.note_activity()
+        self.coordinator.start_command()
         self._pending = on
         self.async_write_ha_state()
         try:
@@ -429,6 +430,7 @@ class CremalinkBrewSwitch(CoordinatorEntity[CremalinkCoordinator], SwitchEntity)
 
     async def _async_command(self, target: bool, call, *, expect_reply=True) -> None:
         """Show ``target`` at once, send the command, undo on failure."""
+        self.coordinator.start_command()
         self._pending = (target, time.monotonic() + BREW_PENDING_SECONDS)
         self.async_write_ha_state()
         try:

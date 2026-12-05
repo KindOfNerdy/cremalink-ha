@@ -125,6 +125,6 @@ class CremalinkButton(CoordinatorEntity[CremalinkCoordinator], ButtonEntity):
         # Stop is always sent (harmless when idle); drinks need a ready machine.
         if self._title != "Stop":
             raise_unless_ready(data)
-        self.coordinator.note_activity()
+        self.coordinator.start_command()
         await self.hass.async_add_executor_job(self.device.do, self._cmd)
         await self.coordinator.async_request_refresh()

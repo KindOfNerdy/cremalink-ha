@@ -119,6 +119,13 @@ integration exposes:
   stop a drink (they are only logged, since they may be long fixed). The next status
   it sends ends this; switching the machine off and on at the mains
   switch brings the reports back.
+- **"Offline" status** (cloud): about once a minute the integration asks the
+  cloud whether the machine's Wi-Fi module is connected (the machine itself
+  is not contacted), shown as the diagnostic sensor "Wi-Fi connection".
+  While the cloud reports it offline (e.g. during a Wi-Fi outage) the status
+  reads "Offline", the power switch is unknown and commands are refused with
+  a clear message instead of waiting for the machine. The cloud notices an
+  outage only after a few minutes; until then "Not reporting" covers it.
 - **Connection to the machine** (cloud): like the app, which only stays
   connected while it is open, Home Assistant keeps its connection to the
   machine alive for 10 minutes after a command, an action or choosing or

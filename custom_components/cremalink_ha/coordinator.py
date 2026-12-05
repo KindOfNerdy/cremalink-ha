@@ -13,9 +13,11 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from homeassistant.util import dt as dt_util
 
+from .brewing import machine_error
 from .const import (
     AUTO_OFF_GRACE_MINUTES,
     AUTO_OFF_MINUTES,
+    CONNECTION_CHECK_SECONDS,
     DOMAIN,
     GROUNDS_EMPTIED_BELOW,
     GROUNDS_FULL_FLAG,
@@ -144,6 +146,23 @@ class CremalinkCoordinator(DataUpdateCoordinator[MonitorView]):
         # Monotonic end of the window after a command in which the app-id
         # registration is kept warm (see ``note_activity``).
         self._keep_alive_until = 0.0
+        # Cloud connection state of the Wi-Fi module (None = unknown or LAN).
+        self.cloud_online: bool | None = None
+        self._connection_checked_at: float | None = None
+        self._connection_task: asyncio.Task | None = None
+        # Frame time when the module went offline; a newer frame ends it.
+        self._offline_frame: object | None = None
+
+    @property
+    def offline(self) -> bool:
+        """The cloud reports the machine's Wi-Fi module offline."""
+        return self.cloud_online is False
+
+    def start_command(self) -> None:
+        """Before a command: refuse it while offline, else note the use."""
+        if self.offline:
+            raise machine_error("offline")
+        self.note_activity()
 
     def note_activity(self) -> None:
         """Note a command or a step towards one (choosing a recipe).
@@ -249,6 +268,51 @@ class CremalinkCoordinator(DataUpdateCoordinator[MonitorView]):
         await self._async_fetch_statistics()
         self.async_update_listeners()
 
+    def _schedule_connection_check(self) -> None:
+        """Read the cloud connection state in the background, at most once a minute."""
+        if getattr(self.device, "cloud_online", None) is None:
+            return
+        if self._connection_task is not None and not self._connection_task.done():
+            return
+        now = time.monotonic()
+        if (
+            self._connection_checked_at is not None
+            and now - self._connection_checked_at < CONNECTION_CHECK_SECONDS
+        ):
+            return
+        self._connection_checked_at = now
+        self._connection_task = self.hass.async_create_background_task(
+            self._async_check_connection(), name=f"{DOMAIN} cloud connection"
+        )
+
+    def _end_offline_on_new_frame(self, data) -> None:
+        """A frame newer than the one seen when it went offline proves it is back."""
+        frame = getattr(data, "received_at", None)
+        if self.offline and frame is not None and frame != self._offline_frame:
+            _LOGGER.info("The machine reports again: its Wi-Fi module is back online")
+            self.cloud_online = True
+
+    async def _async_check_connection(self) -> None:
+        """Read the Wi-Fi module's cloud connection state once."""
+        check = getattr(self.device, "cloud_online", None)
+        if check is None:
+            return
+        try:
+            online = await self.hass.async_add_executor_job(check)
+        except (OSError, ValueError, RuntimeError) as err:
+            _LOGGER.debug("cloud connection check failed: %s", err)
+            return
+        if online is not None and self.cloud_online is not None:
+            if online != self.cloud_online:
+                _LOGGER.info(
+                    "The machine's Wi-Fi module is %s",
+                    "online again" if online else "offline in the cloud",
+                )
+        if online is False and not self.offline:
+            self._offline_frame = getattr(self.data, "received_at", None)
+        self.cloud_online = online
+        self.async_update_listeners()
+
     def _keep_alive_due(self) -> bool:
         """Keep the app-id registration warm only shortly after a command.
 
@@ -258,14 +322,19 @@ class CremalinkCoordinator(DataUpdateCoordinator[MonitorView]):
         never for a sleeping machine (the wake command registers) and never
         while the machine does not report – then it may long be off.
         """
-        if time.monotonic() >= self._keep_alive_until or self.no_response:
+        if (
+            time.monotonic() >= self._keep_alive_until
+            or self.no_response
+            or self.offline
+        ):
             return False
         return getattr(self.data, "status_name", None) not in STANDBY_STATUSES
 
     async def async_shutdown(self) -> None:
         """Cancel a running slow-lane round on unload."""
-        if self._slow_lanes_task is not None and not self._slow_lanes_task.done():
-            self._slow_lanes_task.cancel()
+        for task in (self._slow_lanes_task, self._connection_task):
+            if task is not None and not task.done():
+                task.cancel()
         await super().async_shutdown()
 
     async def _async_fetch_settings(self) -> None:
@@ -414,6 +483,10 @@ class CremalinkCoordinator(DataUpdateCoordinator[MonitorView]):
                 self.embedded_server.set_machine_asleep(asleep)
 
             self.consecutive_failures = 0
+            # Before the standby gate: the Wi-Fi can drop (and return) while
+            # the machine sleeps, and a wrong "offline" would block waking it.
+            self._end_offline_on_new_frame(data)
+            self._schedule_connection_check()
             if not self._first_update_done:
                 # First cycle after (re)start: return the monitor now.
                 # The slow lanes below queue several property GETs and a

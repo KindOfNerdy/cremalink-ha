@@ -11,7 +11,7 @@ from homeassistant.helpers.restore_state import RestoreEntity
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .brewing import excluded_bits
-from .const import CONF_CONNECTION_TYPE, DOMAIN, STANDBY_STATUSES
+from .const import CONF_CONNECTION_TYPE, CONNECTION_CLOUD, DOMAIN, STANDBY_STATUSES
 from .coordinator import CremalinkCoordinator
 from .registry import remove_entities
 
@@ -95,6 +95,12 @@ async def async_setup_entry(hass, entry, async_add_entities):
                 enabled_default=bit.common and bit.key not in disabled,
             )
         )
+
+    # The Wi-Fi module's cloud connection, where the library can read it.
+    if entry.data.get(CONF_CONNECTION_TYPE) == CONNECTION_CLOUD and callable(
+        getattr(coordinator.device, "cloud_online", None)
+    ):
+        entities.append(CremalinkCloudConnectionSensor(coordinator, entry))
 
     async_add_entities(entities)
     # Excluded bits and documented switch bits this model names differently.
@@ -236,3 +242,28 @@ class CremalinkBitSensor(CremalinkBinarySensor):
         view = self.coordinator.data
         states = getattr(view, f"{self._source}_states", None)
         return states().get(self._bit_key) if callable(states) else None
+
+
+class CremalinkCloudConnectionSensor(CremalinkBinarySensor):
+    """Whether the cloud reaches the machine's Wi-Fi module (diagnostic).
+
+    Off during a Wi-Fi outage: the machine then cannot take commands and its
+    reported status is old. The cloud notices an outage only after a while.
+    """
+
+    def __init__(self, coordinator, entry):
+        super().__init__(
+            coordinator,
+            entry,
+            "cloud_connection",
+            "mdi:wifi",
+            BinarySensorDeviceClass.CONNECTIVITY,
+        )
+
+    @property
+    def is_on(self):
+        return self.coordinator.cloud_online
+
+    @property
+    def available(self):
+        return self.coordinator.cloud_online is not None
