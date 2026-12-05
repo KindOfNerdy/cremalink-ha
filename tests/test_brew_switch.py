@@ -157,6 +157,22 @@ class TestBrewSwitchActions:
         await _brew_switch(entities).async_turn_off()
         assert calls == ["stop"]
 
+    async def test_stop_while_idle_waits_for_no_answer(self, hass):
+        # An idle machine sends no new status for a stop: no "not reporting".
+        coordinator, entities, _ = await _setup(hass, do=lambda cmd: None)
+        await _brew_switch(entities).async_turn_off()
+        assert coordinator._reply_watch is None
+        assert coordinator._keep_alive_until > 0
+
+    async def test_stop_while_brewing_waits_for_the_answer(self, hass):
+        coordinator, entities, _ = await _setup(
+            hass,
+            monitor=FakeMonitorData(status_name="ready", is_busy=True),
+            do=lambda cmd: None,
+        )
+        await _brew_switch(entities).async_turn_off()
+        assert coordinator._reply_watch is not None
+
 
 async def _ready_session(hass, **dev):
     coordinator, entities, session = await _setup(hass, **dev)

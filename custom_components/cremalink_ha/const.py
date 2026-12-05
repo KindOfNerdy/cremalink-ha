@@ -92,8 +92,8 @@ NOT_READY_STATUSES = STANDBY_STATUSES | {"waking_up"}
 
 #: Statuses in which the monitor's action byte does not mean "a drink is
 #: being brewed": the standby family (the byte stays latched), waking up, the
-#: power-on/off rinse and the milk carafe clean (status 12, ~25 s, live
-#: 20.11.). Button availability must not follow it there.
+#: power-on/off rinse and the milk carafe clean (status 12, about 25 s).
+#: Button availability must not follow it there.
 NOT_BREWING_STATUSES = NOT_READY_STATUSES | {"rinsing", "cleaning_milk"}
 
 #: Device-map commands that have an entity translation (``cmd_<command>``).

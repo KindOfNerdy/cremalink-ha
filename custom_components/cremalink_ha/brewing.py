@@ -299,4 +299,13 @@ async def async_raise_brew_problems(
     if label is None:
         label = await async_drink_label(hass, device, beverage_id, beverage_id)
     texts = await _async_texts(hass, problems)
+    if getattr(coordinator, "no_response", False):
+        # The warnings are from the last status the machine sent; it no longer
+        # reports, so they may be long fixed. Warn and let the drink try.
+        _LOGGER.warning(
+            "%s: the machine is not reporting, its last status said: %s; trying anyway",
+            label,
+            ", ".join(texts),
+        )
+        return
     raise machine_error("cannot_start", drink=label, problems=", ".join(texts))

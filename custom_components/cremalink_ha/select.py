@@ -98,6 +98,14 @@ async def async_setup_entry(hass, entry, async_add_entities):
         hass.async_create_task(entity.async_refresh_state())
 
 
+def _unique_option(option: str, taken) -> str:
+    """``option`` with a number added until no other option has that text."""
+    number = 2
+    while f"{option} ({number})" in taken:
+        number += 1
+    return f"{option} ({number})"
+
+
 class _BaseSelect(CoordinatorEntity[CremalinkCoordinator], SelectEntity):
     _attr_entity_category = EntityCategory.CONFIG
     _attr_has_entity_name = True
@@ -438,6 +446,16 @@ class CremalinkRecipeSelect(_BaseSelect, RestoreEntity):
                 or (self.device.brew_entry(bev.bev_id) or {}).get("name")
                 or _beverage_label(bev)
             )
+            if option in options:
+                # A custom recipe named like another drink: keep both, the
+                # custom one gets a number (whichever comes first in the menu).
+                if bev.bev_id in names:
+                    option = _unique_option(option, options)
+                elif options[option] in names:
+                    moved = _unique_option(option, options)
+                    options[moved] = options.pop(option)
+                    if option in icons:
+                        icons[moved] = icons.pop(option)
             options.setdefault(option, bev.bev_id)
             if bev.bev_id in icons_by_id and names.get(bev.bev_id):
                 icons.setdefault(option, icons_by_id[bev.bev_id])

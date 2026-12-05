@@ -421,9 +421,13 @@ class CremalinkBrewSwitch(CoordinatorEntity[CremalinkCoordinator], SwitchEntity)
         await self._async_command(True, call)
 
     async def async_turn_off(self, **kwargs):
-        await self._async_command(False, partial(self.device.do, "stop"))
+        # A stop without a running drink changes nothing and brings no new
+        # status, so only a real stop waits for the machine's answer.
+        await self._async_command(
+            False, partial(self.device.do, "stop"), expect_reply=self._brewing()
+        )
 
-    async def _async_command(self, target: bool, call) -> None:
+    async def _async_command(self, target: bool, call, *, expect_reply=True) -> None:
         """Show ``target`` at once, send the command, undo on failure."""
         self._pending = (target, time.monotonic() + BREW_PENDING_SECONDS)
         self.async_write_ha_state()
@@ -435,5 +439,8 @@ class CremalinkBrewSwitch(CoordinatorEntity[CremalinkCoordinator], SwitchEntity)
             if (unreachable := unreachable_error(err)) is not None:
                 raise unreachable from err
             raise
-        self.coordinator.expect_reply()
+        if expect_reply:
+            self.coordinator.expect_reply()
+        else:
+            self.coordinator.note_activity()
         await self.coordinator.async_request_refresh()

@@ -41,7 +41,7 @@ from cremalink.ecam.custom_recipe import (
 from cremalink.domain.device import RecipeParams
 from cremalink.ecam.builder import beverage_type
 from cremalink.ecam.params import PARAMS, to_raw
-from homeassistant.core import HomeAssistant, ServiceCall, SupportsResponse
+from homeassistant.core import HomeAssistant, ServiceCall, SupportsResponse, callback
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import device_registry as dr
@@ -255,8 +255,8 @@ async def _async_start_drink(
     await data["coordinator"].async_request_refresh()
 
 
-#: While the drink runs the machine shows the save late (a 50 ml hot water:
-#: ~87 s, 21.11.); a longer drink takes longer, so confirm with plenty of time.
+#: While the drink runs the machine shows the save late (after the drink,
+#: well over a minute); a longer drink takes longer, so confirm with plenty of time.
 SAVE_BREW_CONFIRM_SECONDS = 300.0
 
 
@@ -273,7 +273,7 @@ async def _async_save(
     """Save a recipe, and with ``brew_send`` brew it at once (one flow for all drinks).
 
     Like the app, saving and brewing are two separate frames; the machine takes
-    the brew right after the save (checked live 21.11.), so the drink starts
+    the brew right after the save, so the drink starts
     without waiting ~30 s for the save to show in the cloud. The save is still
     confirmed afterwards; a missing confirmation is reported (the drink runs).
     """
@@ -350,9 +350,14 @@ def _refresh_after_write(hass: HomeAssistant, data: dict) -> None:
     if refresh is None:
         return
     hass.async_create_task(refresh())
-    async_call_later(
-        hass, REFRESH_AGAIN_SECONDS, lambda _now: hass.async_create_task(refresh())
-    )
+
+    @callback
+    def _again(_now) -> None:
+        # In the event loop: a plain function would run in a worker thread,
+        # where creating the task fails.
+        hass.async_create_task(refresh())
+
+    async_call_later(hass, REFRESH_AGAIN_SECONDS, _again)
 
 
 def _reload_if_selected(data: dict, beverage_id: int) -> None:

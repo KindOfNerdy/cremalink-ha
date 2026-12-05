@@ -57,7 +57,7 @@ _PERCENT_LOGICAL = getattr(ecam_statistics, "CLOUD_COUNTER_PERCENTAGES", frozens
 
 #: Levels the machine counts up as "used" (100 % = due), shown as what is left:
 #: logical counter -> key of the entity showing 100 - value. The grounds container
-#: is a fill level and stays as it is (directions checked in the HA history 20.11.).
+#: is a fill level and stays as it is.
 _REMAINING_LOGICAL = {
     "descale_percentage": "descale_remaining",
     "filter_percentage": "filter_remaining",

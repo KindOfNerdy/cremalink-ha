@@ -73,3 +73,30 @@ async def test_a_failed_refresh_keeps_everything(hass):
     ):
         assert await async_refresh_catalog(hass, _entry(), device, "DSN") is False
         send.assert_not_called()
+
+
+async def test_refresh_after_write_runs_again_later(hass):
+    # The second read runs in the event loop (a worker thread could not create the task).
+    from datetime import timedelta
+
+    from homeassistant.util import dt as dt_util
+    from pytest_homeassistant.common import async_fire_time_changed
+
+    from custom_components.cremalink_ha.services import (
+        REFRESH_AGAIN_SECONDS,
+        _refresh_after_write,
+    )
+
+    calls = []
+
+    async def _refresh():
+        calls.append(1)
+
+    _refresh_after_write(hass, {"refresh_catalog": _refresh})
+    await hass.async_block_till_done()
+    assert calls == [1]
+    async_fire_time_changed(
+        hass, dt_util.utcnow() + timedelta(seconds=REFRESH_AGAIN_SECONDS + 1)
+    )
+    await hass.async_block_till_done()
+    assert calls == [1, 1]

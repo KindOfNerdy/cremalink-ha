@@ -129,3 +129,15 @@ def test_stop_is_no_drink():
         "standby": {"command": "x"},
     }
     assert list(start_commands(device)) == ["hot_water"]
+
+
+async def test_not_reporting_warns_instead_of_blocking(hass, caplog):
+    # The warnings are from the last frame of a machine that stopped reporting.
+    monitor = _monitor(is_watertank_empty=True)
+    coordinator = make_coordinator(hass, make_device(), monitor)
+    coordinator.data = monitor
+    coordinator._unanswered = True
+    assert coordinator.no_response
+    await async_raise_brew_problems(hass, None, coordinator, {}, 2, "Coffee")
+    assert "not reporting" in caplog.text
+    assert "Refill water" in caplog.text

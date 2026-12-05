@@ -175,6 +175,20 @@ class TestRecipeSelect:
             await hass.async_block_till_done()
         assert calls == [{"fetch_priority": True}]
 
+    async def test_custom_recipe_named_like_a_drink_keeps_both(self, hass):
+        for order in ((0x01, 0xE6), (0xE6, 0x01)):
+            _, entities = await _setup(
+                hass,
+                beverage_catalog=lambda order=order, **_: _catalog(*order),
+                command_map={"latte": {"beverage_id": 0x01, "action": 1}},
+                custom_recipe_names=lambda: {0xE6: "latte"},
+                custom_recipe_icons=lambda: {0xE6: 5},
+            )
+            attrs = _recipe_select(entities).extra_state_attributes
+            assert attrs["option_beverages"]["latte"] == 0x01
+            assert attrs["option_beverages"]["latte (2)"] == 0xE6
+            assert attrs["option_icons"] == {"latte (2)": 5}
+
     async def test_duplicate_labels_offered_once(self, hass):
         _, entities = await _setup(
             hass,
