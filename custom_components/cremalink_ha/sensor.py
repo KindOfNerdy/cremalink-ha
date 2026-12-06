@@ -3,10 +3,10 @@
 import logging
 from datetime import datetime
 
-from cremalink.ecam import statistics as ecam_statistics
 from cremalink.ecam.phase import PHASES
 from cremalink.ecam.statistics import (
     CLOUD_COUNTER_CANDIDATES,
+    CLOUD_COUNTER_PERCENTAGES,
     STAT_LABELS,
     candidate_datapoint,
 )
@@ -30,7 +30,7 @@ from .const import (
     STANDBY_STATUSES,
 )
 from .coordinator import CremalinkCoordinator, as_utc
-from .registry import remove_entities
+from .registry import migrate_unique_ids
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -54,7 +54,7 @@ _STANDBY_RETAINED_KEYS = {"progress_percent", "accessory_name"}
 _NON_COUNTER_LOGICAL = {"descale_status", "water_hardness"}
 
 #: Maintenance levels the machine publishes as percentages.
-_PERCENT_LOGICAL = getattr(ecam_statistics, "CLOUD_COUNTER_PERCENTAGES", frozenset())
+_PERCENT_LOGICAL = CLOUD_COUNTER_PERCENTAGES
 
 #: Levels the machine counts up as "used" (100 % = due), shown as what is left:
 #: logical counter -> key of the entity showing 100 - value. The grounds container
@@ -157,13 +157,17 @@ async def async_setup_entry(hass, entry, async_add_entities):
     if statistics_source == "cloud_counters" and connection_type == CONNECTION_CLOUD:
         entities.append(CremalinkStatisticsUpdatedSensor(coordinator, entry))
 
-    async_add_entities(entities)
-    # The used-up levels were shown as such before they became "left" sensors.
-    remove_entities(
+    # The used-up levels were shown as such before they became "left" sensors:
+    # keep their entity ids, names and areas.
+    migrate_unique_ids(
         hass,
         "sensor",
-        [f"{entry.entry_id}_stat_{logical}" for logical in _REMAINING_LOGICAL],
+        {
+            f"{entry.entry_id}_stat_{logical}": f"{entry.entry_id}_stat_{key}"
+            for logical, key in _REMAINING_LOGICAL.items()
+        },
     )
+    async_add_entities(entities)
 
 
 def _sensor_options(key: str, enum: dict) -> list[str] | None:

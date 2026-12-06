@@ -163,7 +163,7 @@ class TestEnglishNamesAreUnchanged:
         sensors = _entity_section(EN)["sensor"]
         for label, _unit in STAT_LABELS.values():
             assert sensors[f"stat_{label}"]["name"] == label.replace("_", " ").title()
-        # Used-up levels are shown as what is left (agreed 20.11.).
+        # Used-up levels are shown as what is left.
         left = {
             "descale_percentage": ("stat_descale_remaining", "Until descaling"),
             "filter_percentage": ("stat_filter_remaining", "Water filter left"),
