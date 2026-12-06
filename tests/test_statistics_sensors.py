@@ -337,10 +337,37 @@ class TestLevelsLeft:
         assert by_id["entry1_stat_grounds_container_percentage"].native_value == 35
         assert "entry1_stat_descale_percentage" not in by_id
 
-    async def test_old_used_up_entities_are_removed(self, hass):
+    async def test_old_used_up_entities_keep_their_entity_id(self, hass):
         ent_reg = er.async_get(hass)
         old = ent_reg.async_get_or_create(
-            "sensor", "cremalink_ha", "entry1_stat_descale_percentage"
+            "sensor",
+            "cremalink_ha",
+            "entry1_stat_descale_percentage",
+            suggested_object_id="kitchen_descaling",
+        )
+        ent_reg.async_update_entity(old.entity_id, name="Descaling")
+        by_id = await self._levels(hass)
+        moved = ent_reg.async_get(old.entity_id)
+        assert moved.unique_id == "entry1_stat_descale_remaining"
+        assert moved.name == "Descaling"
+        assert by_id["entry1_stat_descale_remaining"].entity_id == old.entity_id
+        assert (
+            ent_reg.async_get_entity_id(
+                "sensor", "cremalink_ha", "entry1_stat_descale_percentage"
+            )
+            is None
+        )
+
+    async def test_leftover_old_entity_is_removed(self, hass):
+        ent_reg = er.async_get(hass)
+        new = ent_reg.async_get_or_create(
+            "sensor", "cremalink_ha", "entry1_stat_filter_remaining"
+        )
+        old = ent_reg.async_get_or_create(
+            "sensor", "cremalink_ha", "entry1_stat_filter_percentage"
         )
         await self._levels(hass)
         assert ent_reg.async_get(old.entity_id) is None
+        assert ent_reg.async_get(new.entity_id).unique_id == (
+            "entry1_stat_filter_remaining"
+        )
