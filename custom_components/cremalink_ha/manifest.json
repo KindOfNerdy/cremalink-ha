@@ -9,10 +9,10 @@
   "documentation": "https://github.com/KindOfNerdy/cremalink-ha",
   "integration_type": "hub",
   "iot_class": "local_polling",
+  "issue_tracker": "https://github.com/KindOfNerdy/cremalink-ha/issues",
+  "quality_scale": "bronze",
   "requirements": [
     "cremalink-lodzen @ git+https://github.com/KindOfNerdy/cremalink@2.0.0.dev14+eletta.1"
   ],
-  "issue_tracker": "https://github.com/KindOfNerdy/cremalink-ha/issues",
-  "version": "v0.3.0b1.post17",
-  "quality_scale": "bronze"
+  "version": "v0.3.0b1.post17"
 }
