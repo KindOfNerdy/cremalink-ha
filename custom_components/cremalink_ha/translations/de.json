@@ -94,7 +94,8 @@
         "state": {
           "low": "Niedrig",
           "medium": "Mittel",
-          "high": "Hoch"
+          "high": "Hoch",
+          "max": "Max."
         }
       }
     },

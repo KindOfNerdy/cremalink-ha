@@ -7,6 +7,7 @@ from cremalink.ecam.phase import PHASES
 from cremalink.ecam.statistics import (
     CLOUD_COUNTER_CANDIDATES,
     CLOUD_COUNTER_PERCENTAGES,
+    CLOUD_COUNTER_USED_UP,
     STAT_LABELS,
     candidate_datapoint,
 )
@@ -17,7 +18,6 @@ from homeassistant.components.sensor import (
 )
 from homeassistant.const import PERCENTAGE, EntityCategory, UnitOfVolume
 from homeassistant.helpers import device_registry as dr
-from homeassistant.helpers.entity import DeviceInfo
 from homeassistant.helpers.restore_state import RestoreEntity
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
@@ -28,6 +28,7 @@ from .const import (
     NO_RESPONSE_STATUS,
     OFFLINE_STATUS,
     STANDBY_STATUSES,
+    device_info,
 )
 from .coordinator import CremalinkCoordinator, as_utc
 from .registry import migrate_unique_ids
@@ -56,9 +57,10 @@ _NON_COUNTER_LOGICAL = {"descale_status", "water_hardness"}
 #: Maintenance levels the machine publishes as percentages.
 _PERCENT_LOGICAL = CLOUD_COUNTER_PERCENTAGES
 
-#: Levels the machine counts up as "used" (100 % = due), shown as what is left:
-#: logical counter -> key of the entity showing 100 - value. The grounds container
-#: is a fill level and stays as it is.
+#: Home Assistant presentation names for the levels the library classifies as
+#: counting "used" upward (``CLOUD_COUNTER_USED_UP``): logical counter -> key
+#: of the entity showing 100 - value. The grounds container is a fill level and
+#: stays as it is.
 _REMAINING_LOGICAL = {
     "descale_percentage": "descale_remaining",
     "filter_percentage": "filter_remaining",
@@ -90,14 +92,6 @@ def _stat_suffix(a2_id: int, label: str) -> str:
     if 3000 <= a2_id < 4000:
         return f"stat_bev_{label}"
     return f"stat_{label}"
-
-
-def _device_info(entry):
-    return DeviceInfo(
-        identifiers={(DOMAIN, entry.entry_id)},
-        name=entry.title,
-        manufacturer="cremalink",
-    )
 
 
 async def async_setup_entry(hass, entry, async_add_entities):
@@ -188,7 +182,7 @@ class _CremalinkEntityBase(CoordinatorEntity[CremalinkCoordinator]):
     def __init__(self, coordinator, entry):
         super().__init__(coordinator)
         self._connection_type = entry.data.get(CONF_CONNECTION_TYPE)
-        self._attr_device_info = _device_info(entry)
+        self._attr_device_info = device_info(entry, coordinator.device)
 
     @property
     def available(self):
@@ -441,7 +435,7 @@ class CremalinkCloudCounterSensor(_StatisticsSensorBase, SensorEntity):
         if report is None:
             return self._last_value
         value = report.cloud_counters.get(self._logical)
-        if value is not None and self._logical in _REMAINING_LOGICAL:
+        if value is not None and self._logical in CLOUD_COUNTER_USED_UP:
             value = max(0, min(100, 100 - value))
         if value is not None:
             self._last_value = value
@@ -474,7 +468,7 @@ class CremalinkFirmwareSensor(SensorEntity):
         self.device = device
         self._entry_id = entry.entry_id
         self._attr_unique_id = f"{entry.entry_id}_firmware_wifi_module"
-        self._attr_device_info = _device_info(entry)
+        self._attr_device_info = device_info(entry, device)
         self._attr_native_value = None
         self._attr_extra_state_attributes = {}
 

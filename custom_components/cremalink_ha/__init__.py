@@ -10,7 +10,7 @@ from pathlib import Path
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant, callback
-from homeassistant.exceptions import ConfigEntryNotReady
+from homeassistant.exceptions import ConfigEntryNotReady, HomeAssistantError
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
@@ -341,8 +341,14 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     return True
 
 
-def _seed_catalog_from_cloud(entry, device, dsn, cloud, token_file) -> tuple[int, int]:
-    """One cloud request, then seed the catalogue; ``(properties, descriptors)``."""
+def _seed_catalog_from_cloud(
+    entry, device, dsn, cloud, token_file
+) -> tuple[int, int, str | None]:
+    """One cloud request, then seed the catalogue.
+
+    Returns ``(properties, descriptors, software_version)``: the snapshot
+    also carries the machine firmware the device registry shows.
+    """
     if cloud:
         # Cloud devices already hold a session: reuse it instead of a
         # second client rotating the same refresh token.
@@ -351,7 +357,7 @@ def _seed_catalog_from_cloud(entry, device, dsn, cloud, token_file) -> tuple[int
         client = Client(str(token_file), logger=_LOGGER)
         properties = client.fetch_properties(dsn)
     seeded = device.seed_catalog_from_properties(properties)
-    return len(properties), seeded
+    return len(properties), seeded, properties.get("software_version")
 
 
 def _catalog_fingerprint(device) -> tuple:
@@ -429,9 +435,59 @@ def _cloud_snapshot(device) -> dict:
     return properties
 
 
+def _set_device_sw_version(hass: HomeAssistant, entry: ConfigEntry, sw_version) -> None:
+    """Put the machine firmware on the device registry entry."""
+    if not sw_version:
+        return
+    dev_reg = dr.async_get(hass)
+    try:
+        device_entry = dev_reg.async_get_or_create(
+            config_entry_id=entry.entry_id,
+            identifiers={(DOMAIN, entry.entry_id)},
+        )
+    except HomeAssistantError:
+        # Entry unloaded between the fetch and the registry write.
+        return
+    if device_entry.sw_version != sw_version:
+        dev_reg.async_update_device(device_entry.id, sw_version=sw_version)
+
+
+async def _async_apply_firmware_info(
+    hass: HomeAssistant, entry: ConfigEntry, device
+) -> None:
+    """Set ``sw_version`` from ``firmware_info`` — the no-cloud path.
+
+    On LAN the Soul republishes ``software_version`` on request (one
+    queued GET, protocol.md §14.7, captures/lan_software_version.json);
+    on cloud devices it is a plain property-store read. Runs as a
+    background task so the setup path never waits on it.
+    """
+    try:
+        info = await hass.async_add_executor_job(device.firmware_info)
+    except Exception as err:  # noqa: BLE001 — cosmetic field, never fatal
+        _LOGGER.debug("firmware_info failed for %s: %r", entry.entry_id, err)
+        return
+    _set_device_sw_version(hass, entry, info.get("machine"))
+
+
 async def _async_preload_catalog(
     hass: HomeAssistant, entry: ConfigEntry, device, dsn: str
 ) -> None:
+    """Seed the recipe catalogue, then put the machine firmware on the device.
+
+    The firmware comes from the same cloud snapshot; ``firmware_info`` is
+    the fallback when there is no token or the cloud fetch fails.
+    """
+    sw_version = await _async_seed_catalog(hass, entry, device, dsn)
+    if sw_version is None and callable(getattr(device, "firmware_info", None)):
+        await _async_apply_firmware_info(hass, entry, device)
+    elif sw_version is not None:
+        _set_device_sw_version(hass, entry, " ".join(str(sw_version).split()))
+
+
+async def _async_seed_catalog(
+    hass: HomeAssistant, entry: ConfigEntry, device, dsn: str
+) -> str | None:
     """Seed the recipe catalogue from ONE cloud request (the app's store sync).
 
     Coffee Link fills its property store with a single cloud
@@ -441,7 +497,8 @@ async def _async_preload_catalog(
     cloud snapshot supplies the factory descriptors and menu orders for
     free. Optional: without a stored cloud token — or on any cloud
     failure — the library's lazy LAN reads (one GET per use, cached)
-    remain the backup, so nothing here may raise.
+    remain the backup, so nothing here may raise. Returns the machine's
+    ``software_version`` from the snapshot, if any.
     """
     cloud = entry.data.get(CONF_CONNECTION_TYPE) == CONNECTION_CLOUD
     token_file = entry.options.get(CONF_TOKEN_FILE) or entry.data.get(CONF_TOKEN_FILE)
@@ -449,20 +506,20 @@ async def _async_preload_catalog(
         _LOGGER.debug(
             "Cloud catalogue preload skipped: no cloud token stored for %s", dsn
         )
-        return
+        return None
 
-    def _fetch_and_seed() -> tuple[int, int]:
+    def _fetch_and_seed() -> tuple[int, int, str | None]:
         return _seed_catalog_from_cloud(entry, device, dsn, cloud, token_file)
 
     try:
         started = time.monotonic()
-        fetched, seeded = await hass.async_add_executor_job(_fetch_and_seed)
+        fetched, seeded, sw_version = await hass.async_add_executor_job(_fetch_and_seed)
     except Exception as err:  # noqa: BLE001 - any failure falls back to LAN reads
         _LOGGER.info(
             "Cloud catalogue unavailable (%s); using lazy LAN reads", type(err).__name__
         )
         _LOGGER.debug("Cloud catalogue preload failed for %s: %r", dsn, err)
-        return
+        return None
     _LOGGER.debug(
         "Cloud catalogue seeded %d recipe descriptors from %d cloud "
         "properties in %.1f s (descriptors + menu orders now cached; "
@@ -479,6 +536,7 @@ async def _async_preload_catalog(
             "Cloud catalogue seed produced 0 descriptors — lazy LAN reads "
             "remain the fallback"
         )
+    return sw_version
 
 
 async def _async_options_updated(hass: HomeAssistant, entry: ConfigEntry) -> None:

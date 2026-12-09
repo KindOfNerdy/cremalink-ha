@@ -220,7 +220,8 @@
         "state": {
           "low": "Low",
           "medium": "Medium",
-          "high": "High"
+          "high": "High",
+          "max": "Max"
         }
       }
     },

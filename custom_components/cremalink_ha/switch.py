@@ -14,7 +14,6 @@ from cremalink.ecam.settings import SETTING_BIT_MAPS
 from homeassistant.components.switch import SwitchEntity
 from homeassistant.const import EntityCategory
 from homeassistant.exceptions import HomeAssistantError
-from homeassistant.helpers.entity import DeviceInfo
 from homeassistant.helpers.restore_state import RestoreEntity
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
@@ -29,7 +28,9 @@ from .const import (
     BUTTON_UNAVAILABLE_STATUSES,
     CONF_CONNECTION_TYPE,
     DOMAIN,
+    SETTING_SWITCHES,
     STANDBY_STATUSES,
+    device_info,
 )
 from .coordinator import CremalinkCoordinator
 
@@ -37,19 +38,12 @@ from .coordinator import CremalinkCoordinator
 #: monitor again (a wake-up was seen to report only after ~3 min).
 POWER_PENDING_SECONDS = 240
 
-_LOGGER = logging.getLogger(__name__)
-
 #: How long the brew switch shows a brew it was asked for before the
 #: monitor has to confirm it: over the cloud the monitor reported a
 #: started drink only ~30 s after the command, and the switch looked dead.
 BREW_PENDING_SECONDS = 90
 
-#: Bit-setting switch definitions: (setting key, translation-key suffix,
-#: icon). The suffix doubles as the unique-id tail.
-SETTING_SWITCHES = [
-    ("beep", "setting_beep", "mdi:vibrate"),
-    ("energy_saving", "setting_energy_saving", "mdi:leaf"),
-]
+_LOGGER = logging.getLogger(__name__)
 
 
 async def async_setup_entry(hass, entry, async_add_entities):
@@ -108,11 +102,7 @@ class CremalinkPowerSwitch(CoordinatorEntity[CremalinkCoordinator], SwitchEntity
         self._attr_unique_id = f"{entry.entry_id}_power"
         self._attr_icon = "mdi:power"
         self._connection_type = entry.data.get(CONF_CONNECTION_TYPE)
-        self._attr_device_info = DeviceInfo(
-            identifiers={(DOMAIN, entry.entry_id)},
-            name=entry.title,
-            manufacturer="cremalink",
-        )
+        self._attr_device_info = device_info(entry, device)
         # (target state, monotonic deadline) after a command: the machine
         # takes 30 s to minutes to report waking up or going to sleep, and
         # the switch must not snap back meanwhile.
@@ -210,11 +200,7 @@ class CremalinkSettingSwitch(
         self._attr_translation_key = suffix
         self._attr_icon = icon
         self._connection_type = entry.data.get(CONF_CONNECTION_TYPE)
-        self._attr_device_info = DeviceInfo(
-            identifiers={(DOMAIN, entry.entry_id)},
-            name=entry.title,
-            manufacturer="cremalink",
-        )
+        self._attr_device_info = device_info(entry, device)
 
     async def async_added_to_hass(self):
         await super().async_added_to_hass()
@@ -334,11 +320,7 @@ class CremalinkBrewSwitch(CoordinatorEntity[CremalinkCoordinator], SwitchEntity)
         self._attr_translation_key = "brew_recipe"
         self._attr_unique_id = f"{entry.entry_id}_brew_recipe"
         self._attr_icon = "mdi:coffee"
-        self._attr_device_info = DeviceInfo(
-            identifiers={(DOMAIN, entry.entry_id)},
-            name=entry.title,
-            manufacturer="cremalink",
-        )
+        self._attr_device_info = device_info(entry, device)
         # (target state, monotonic deadline) while a brew or stop command
         # waits for the monitor to report it.
         self._pending: tuple[bool, float] | None = None
@@ -366,7 +348,14 @@ class CremalinkBrewSwitch(CoordinatorEntity[CremalinkCoordinator], SwitchEntity)
         data = self.coordinator.data
         if not data or data.status_name is None:
             return None
-        return self._brewing()
+        brewing = self._brewing()
+        if self._pending is not None:
+            target, deadline = self._pending
+            if brewing == target or time.monotonic() >= deadline:
+                self._pending = None
+            else:
+                return target
+        return brewing
 
     @property
     def available(self):

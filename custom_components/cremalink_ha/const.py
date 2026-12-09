@@ -1,5 +1,7 @@
 """Constants for the Cremalink Home Assistant integration."""
 
+from homeassistant.helpers.entity import DeviceInfo
+
 DEVICE_NAME = "device_name"
 
 DOMAIN = "cremalink_ha"
@@ -45,6 +47,21 @@ MAX_CATALOG_REFRESH_MINUTES = 240
 def catalog_ready_signal(entry_id: str) -> str:
     """Dispatcher signal: the cloud catalogue snapshot was seeded."""
     return f"{DOMAIN}_catalog_ready_{entry_id}"
+
+
+def device_info(entry, device) -> DeviceInfo:
+    """Shared device registry info — model comes from the device map.
+
+    ``model_name`` is map data (``None`` when the map does not name the
+    model); the firmware version is set separately via the device
+    registry once ``firmware_info`` resolves.
+    """
+    return DeviceInfo(
+        identifiers={(DOMAIN, entry.entry_id)},
+        name=entry.title,
+        manufacturer="DeLonghi",
+        model=getattr(device, "model_name", None),
+    )
 
 
 DEFAULT_LOCAL_SERVER_PORT = 10280
@@ -168,3 +185,21 @@ TRANSLATED_COMMANDS = frozenset(
 #: ``going_to_sleep`` is deliberately absent — the transition into standby
 #: must not grey the buttons out, only reaching standby does.
 BUTTON_UNAVAILABLE_STATUSES = (STANDBY_STATUSES - {"going_to_sleep"}) | {"waking_up"}
+
+
+#: Machine settings Home Assistant exposes as entities. The coordinator polls
+#: only the datapoints behind these, so a setting the library adds changes
+#: nothing here until it is listed.
+#: Setting selects: (setting key, suffix). The suffix is the unique-id tail
+#: and the entity translation key (name and option labels).
+SETTING_SELECTS = [
+    ("auto_off", "setting_auto_off"),
+    ("water_hardness", "setting_water_hardness"),
+    ("temperature", "setting_temperature"),
+]
+
+#: Bit-setting switches: (setting key, suffix, icon).
+SETTING_SWITCHES = [
+    ("beep", "setting_beep", "mdi:vibrate"),
+    ("energy_saving", "setting_energy_saving", "mdi:leaf"),
+]

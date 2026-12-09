@@ -32,7 +32,7 @@ class TestLastReport:
             assert "entry1_last_report" in entities
 
     async def test_value_is_the_monitor_time(self, hass):
-        stamp = datetime(2026, 11, 18, 15, 8, 9, tzinfo=UTC)
+        stamp = datetime(2026, 1, 2, 3, 4, 5, tzinfo=UTC)
         _, entities = await _setup(
             hass,
             connection=CONNECTION_CLOUD,
@@ -46,7 +46,7 @@ class TestLastReport:
             hass,
             connection=CONNECTION_CLOUD,
             statistics_source="cloud_counters",
-            received_at=datetime(2026, 11, 18, 16, 8, 9),
+            received_at=datetime(2026, 1, 2, 4, 4, 5),
         )
         assert entities["entry1_last_report"].native_value.tzinfo is not None
 
@@ -59,7 +59,7 @@ class TestLastReport:
         assert sensor.entity_category == "diagnostic"
 
     async def test_last_value_stays_when_the_monitor_has_none(self, hass):
-        stamp = datetime(2026, 11, 18, 15, 8, 9, tzinfo=UTC)
+        stamp = datetime(2026, 1, 2, 3, 4, 5, tzinfo=UTC)
         coordinator, entities = await _setup(
             hass,
             connection=CONNECTION_CLOUD,
