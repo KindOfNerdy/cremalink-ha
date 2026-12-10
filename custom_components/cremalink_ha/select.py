@@ -426,6 +426,10 @@ class CremalinkRecipeSelect(_BaseSelect, RestoreEntity):
         options: dict[str, int] = {}
         icons: dict[str, int] = {}
         for bev in beverages:
+            # Mug sizes of another drink (a catalog fact from the library)
+            # stay out of the list; the base drink is there.
+            if self.device.is_mug_variant(bev.bev_id):
+                continue
             # Map drinks use their command as option; Home Assistant shows
             # it in the user's language via entity.select.recipe.state.
             # Custom recipes keep the name given on the machine.

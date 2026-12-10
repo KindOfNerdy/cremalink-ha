@@ -150,8 +150,8 @@
       "cmd_mug_latte_macchiato": { "name": "Zubereiten: To-Go-Becher Latte Macchiato" },
       "cmd_mug_over_ice": { "name": "Zubereiten: To-Go-Becher Kalter Kaffee" },
       "cmd_over_ice_espresso": { "name": "Zubereiten: Kalter Espresso" },
-      "cmd_tea": { "name": "Zubereiten: Tee" },
-      "cmd_stop": { "name": "Stopp Zubereitung" }
+      "cmd_stop": { "name": "Stopp Zubereitung" },
+      "cmd_tea": { "name": "Zubereiten: Tee" }
     },
     "number": {
       "param_coffee": { "name": "Kaffeemenge" },

@@ -276,8 +276,8 @@
       "cmd_mug_latte_macchiato": { "name": "Brew Mug Latte Macchiato" },
       "cmd_mug_over_ice": { "name": "Brew Mug Over Ice" },
       "cmd_over_ice_espresso": { "name": "Brew Over Ice Espresso" },
-      "cmd_tea": { "name": "Brew Tea" },
-      "cmd_stop": { "name": "Stop brewing" }
+      "cmd_stop": { "name": "Stop brewing" },
+      "cmd_tea": { "name": "Brew Tea" }
     },
     "number": {
       "param_coffee": { "name": "Coffee Amount" },
