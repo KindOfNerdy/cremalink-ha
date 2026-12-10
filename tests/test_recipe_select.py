@@ -1,11 +1,9 @@
 """Recipe select entity: catalogue options + session scoping (T012/US1)."""
 
-from pathlib import Path
 from types import SimpleNamespace
 
-import cremalink.devices as devices_pkg
 import pytest
-from cremalink.domain.device import Device, RecipeParams
+from cremalink.domain.device import RecipeParams
 from custom_components.cremalink_ha import select as select_mod
 
 from tests.helpers import (
@@ -108,7 +106,8 @@ class TestRecipeSelect:
         )
         assert "option_icons" not in _recipe_select(entities).extra_state_attributes
 
-    async def test_mug_variants_are_not_offered(self, hass):
+    async def test_mug_variants_are_offered(self, hass):
+        """The Eletta's to-go sizes are drinks of their own, as in the app."""
         names = {0x01: "Espresso", 0x50: "Mug Americano", 0x16: "Tea"}
         _, entities = await _setup(
             hass,
@@ -116,28 +115,7 @@ class TestRecipeSelect:
             brew_entry=lambda bid: {"name": names[bid]},
             is_mug_variant=lambda bid: bid == 0x50,
         )
-        assert _recipe_select(entities).options == ["Espresso", "Tea"]
-
-    async def test_eletta_map_hides_its_mug_variants(self, hass):
-        """Against the packaged ECAM452 map of the installed library."""
-        path = Path(devices_pkg.__file__).parent / "ECAM452.json"
-        eletta = Device.from_map(SimpleNamespace(), device_map_path=str(path))
-        drinks = {
-            int(e["beverage_id"]): e
-            for key, e in eletta.command_map.items()
-            if "beverage_id" in e and key != "stop"
-        }
-        mugs = {e["name"] for bid, e in drinks.items() if eletta.is_mug_variant(bid)}
-        _, entities = await _setup(
-            hass,
-            beverage_catalog=lambda **_: _catalog(*drinks),
-            brew_entry=eletta.brew_entry,
-            is_mug_variant=eletta.is_mug_variant,
-        )
-        options = _recipe_select(entities).options
-        assert len(mugs) == 18
-        assert not mugs & set(options)
-        assert {"Americano", "Tea"} <= set(options)
+        assert _recipe_select(entities).options == ["Espresso", "Mug Americano", "Tea"]
 
     async def test_empty_catalogue_no_options(self, hass):
         _, entities = await _setup(hass, beverage_catalog=lambda **_: [])
