@@ -107,6 +107,7 @@ class TestRecipeSelect:
             brew_entry=_names({0x01: "Espresso"}),
         )
         assert "option_icons" not in _recipe_select(entities).extra_state_attributes
+
     async def test_mug_variants_are_not_offered(self, hass):
         names = {0x01: "Espresso", 0x50: "Mug Americano", 0x16: "Tea"}
         _, entities = await _setup(
