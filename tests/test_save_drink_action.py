@@ -4,7 +4,7 @@ import pytest
 from cremalink.domain.device import RecipeParams
 from custom_components.cremalink_ha import select as select_mod
 from custom_components.cremalink_ha.const import DOMAIN
-from custom_components.cremalink_ha.services import async_setup_services
+from custom_components.cremalink_ha.eletta_services import async_setup_services
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import device_registry as dr
 
@@ -31,7 +31,7 @@ async def _setup(
 ):
     saved, brewed = [], []
     brew_params = []
-    device = make_device(command_map=COMMAND_MAP)
+    device = make_device(command_map=COMMAND_MAP, publishes_favorites=lambda: True)
     params = {2: COFFEE, 50: COLD}
     device.recipe_params = lambda bev, **kw: RecipeParams(
         params[bev].profile_slot, bev, params[bev].values, source, params[bev].bounds

@@ -9,7 +9,7 @@ from custom_components.cremalink_ha.const import (
     DOMAIN,
     KEEP_ALIVE_AFTER_ACTIVITY_SECONDS,
 )
-from custom_components.cremalink_ha.services import async_setup_services
+from custom_components.cremalink_ha.eletta_services import async_setup_services
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import device_registry as dr
 
@@ -299,7 +299,7 @@ class TestDeleteRecipe:
 
 class TestRefreshAfterWrite:
     async def test_the_recipe_list_is_read_again_now_and_later(self, hass, monkeypatch):
-        from custom_components.cremalink_ha import services as services_mod
+        from custom_components.cremalink_ha import eletta_services as services_mod
 
         later = []
         monkeypatch.setattr(

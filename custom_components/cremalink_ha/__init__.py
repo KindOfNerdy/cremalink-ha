@@ -17,6 +17,7 @@ from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers import translation
 from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.helpers.dispatcher import async_dispatcher_send
+from homeassistant.helpers.typing import ConfigType
 
 from cremalink import (
     Client,
@@ -51,8 +52,9 @@ from .const import (
     catalog_ready_signal,
 )
 from .coordinator import CremalinkCoordinator
+from .favorites import FavoriteStore
 from .recipe_session import RecipeSession
-from .services import async_setup_services
+from .eletta_services import async_setup_services
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -162,6 +164,12 @@ async def _async_clear_legacy_entity_names(
                 reg.name,
                 reg.entity_id,
             )
+
+
+async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
+    """Set up the integration's domain-level actions."""
+    async_setup_services(hass)
+    return True
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
@@ -306,6 +314,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     if embedded_server is not None:
         entry.async_on_unload(partial(_async_bounded_stop, embedded_server, dsn))
 
+    favorites = FavoriteStore(hass, entry.entry_id)
+    await favorites.async_load()
+
     hass.data.setdefault(DOMAIN, {})
     hass.data[DOMAIN][entry.entry_id] = {
         "coordinator": coordinator,
@@ -315,6 +326,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         "catalog_changed": partial(
             async_dispatcher_send, hass, catalog_ready_signal(entry.entry_id)
         ),
+        "favorites": favorites,
     }
     entry.async_on_unload(entry.add_update_listener(_async_options_updated))
 
@@ -542,6 +554,11 @@ async def _async_seed_catalog(
 async def _async_options_updated(hass: HomeAssistant, entry: ConfigEntry) -> None:
     """Reload the config entry after its local options change."""
     await hass.config_entries.async_reload(entry.entry_id)
+
+
+async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    """Delete what the integration stored for a removed machine."""
+    await FavoriteStore(hass, entry.entry_id).async_remove()
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:

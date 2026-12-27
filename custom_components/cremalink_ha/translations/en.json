@@ -226,6 +226,8 @@
       }
     },
     "button": {
+      "save_recipe": { "name": "Save as My Recipe" },
+      "reset_recipe": { "name": "Restore standard recipe" },
       "cmd_americano": { "name": "Brew Americano" },
       "cmd_brew_over_ice": { "name": "Brew Brew Over Ice" },
       "cmd_caffe_latte": { "name": "Brew Caffe Latte" },
@@ -408,6 +410,15 @@
           "unknown_29": "Busy",
           "no_response": "Not reporting",
           "offline": "Offline"
+        }
+      },
+      "cremalink_recipe_kind": {
+        "name": "Recipe type",
+        "state": {
+          "standard": "Standard",
+          "my_recipe": "My Recipe",
+          "custom": "Custom",
+          "unknown": "Unknown"
         }
       },
       "cremalink_accessory_name": {

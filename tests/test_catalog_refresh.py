@@ -82,7 +82,7 @@ async def test_refresh_after_write_runs_again_later(hass):
     from homeassistant.util import dt as dt_util
     from pytest_homeassistant.common import async_fire_time_changed
 
-    from custom_components.cremalink_ha.services import (
+    from custom_components.cremalink_ha.eletta_services import (
         REFRESH_AGAIN_SECONDS,
         _refresh_after_write,
     )

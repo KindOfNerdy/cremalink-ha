@@ -45,6 +45,11 @@ class TestRecipeSelect:
         recipe = _recipe_select(entities)
         assert recipe.options == ["Espresso", "Espresso Soul"]
         assert recipe.current_option is None
+        assert recipe.extra_state_attributes == {
+            "option_beverages": {"Espresso": 0x01, "Espresso Soul": 0xC8},
+            "favorites_source": "home_assistant",
+            "favorite_beverages": [],
+        }
 
     async def test_option_ids_exposed_in_menu_order(self, hass):
         _, entities = await _setup(
@@ -68,10 +73,13 @@ class TestRecipeSelect:
             hass,
             beverage_catalog=lambda **_: _catalog(0x01, 0x02),
             brew_entry=_names({0x01: "Espresso", 0x02: "Coffee"}),
+            publishes_favorites=lambda: True,
             favorite_beverages=lambda profile_slot=None: [2, 1],
         )
         attrs = _recipe_select(entities).extra_state_attributes
         assert attrs["favorite_beverages"] == [2, 1]
+        # "machine" would make the card hide its favourites editor.
+        assert "favorites_source" not in attrs
         assert (
             "favorite_beverages"
             in select_mod.CremalinkRecipeSelect._unrecorded_attributes
@@ -82,6 +90,7 @@ class TestRecipeSelect:
             hass,
             beverage_catalog=lambda **_: _catalog(0x01),
             brew_entry=_names({0x01: "Espresso"}),
+            publishes_favorites=lambda: True,
         )
         attrs = _recipe_select(entities).extra_state_attributes
         assert "favorite_beverages" not in attrs

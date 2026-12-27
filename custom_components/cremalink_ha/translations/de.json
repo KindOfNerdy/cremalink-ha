@@ -100,6 +100,8 @@
       }
     },
     "button": {
+      "save_recipe": { "name": "Als My Recipe speichern" },
+      "reset_recipe": { "name": "Standardrezept wiederherstellen" },
       "cmd_americano": { "name": "Zubereiten: Americano" },
       "cmd_brew_over_ice": { "name": "Zubereiten: Kalter Kaffee" },
       "cmd_caffe_latte": { "name": "Zubereiten: Caffè Latte" },
@@ -282,6 +284,15 @@
           "unknown_29": "Beschäftigt",
           "no_response": "Meldet sich nicht",
           "offline": "Offline"
+        }
+      },
+      "cremalink_recipe_kind": {
+        "name": "Rezeptart",
+        "state": {
+          "standard": "Standard",
+          "my_recipe": "My Recipe",
+          "custom": "Eigenes Rezept",
+          "unknown": "Unbekannt"
         }
       },
       "cremalink_accessory_name": {

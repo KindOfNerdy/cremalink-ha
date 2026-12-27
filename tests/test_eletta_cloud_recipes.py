@@ -10,7 +10,7 @@ from custom_components.cremalink_ha.const import (
     DOMAIN,
 )
 from custom_components.cremalink_ha.brewing import resolve_beverage
-from custom_components.cremalink_ha.services import (
+from custom_components.cremalink_ha.eletta_services import (
     async_setup_services,
     build_overrides,
 )
@@ -218,7 +218,7 @@ class TestBrewAction:
 
 async def _favorites_setup(hass, *, status="ready", confirmed=True):
     written = []
-    device = make_device(command_map=COMMAND_MAP)
+    device = make_device(command_map=COMMAND_MAP, publishes_favorites=lambda: True)
     device.set_favorite_beverages = (
         lambda ids, profile=None: written.append((ids, profile)) or confirmed
     )

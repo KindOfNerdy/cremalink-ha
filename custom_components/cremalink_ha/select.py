@@ -38,6 +38,7 @@ from .const import (
     device_info,
 )
 from .coordinator import CremalinkCoordinator
+from .eletta_services import keeps_own_favorites, savable_params
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -70,7 +71,11 @@ async def async_setup_entry(hass, entry, async_add_entities):
 
     session = data.get("recipe_session")
     if session is not None:
-        entities.append(CremalinkRecipeSelect(coordinator, device, entry, session))
+        entities.append(
+            CremalinkRecipeSelect(
+                coordinator, device, entry, session, data["favorites"]
+            )
+        )
 
     # BeanAdapt machines advertise d25X_beansystem_1..6 in
     # catalog_datapoints — a static map check, no machine read. Slot
@@ -325,9 +330,10 @@ class CremalinkRecipeSelect(_BaseSelect, RestoreEntity):
         {"option_beverages", "favorite_beverages", "option_icons"}
     )
 
-    def __init__(self, coordinator, device, entry, session):
+    def __init__(self, coordinator, device, entry, session, favorites):
         super().__init__(coordinator, device, entry)
         self.session = session
+        self._favorites = favorites
         self._attr_translation_key = "recipe"
         self._attr_unique_id = f"{entry.entry_id}_recipe"
         self._attr_icon = "mdi:coffee-maker-outline"
@@ -480,14 +486,12 @@ class CremalinkRecipeSelect(_BaseSelect, RestoreEntity):
         # with it (the app maps it to one of its drink pictures).
         if self._option_icons:
             attrs["option_icons"] = dict(self._option_icons)
-        # The active profile's favourite drinks (beverage ids, machine order);
-        # absent while unknown (older library, or not published).
-        favorites = getattr(self.device, "favorite_beverages", None)
-        favorites = favorites() if callable(favorites) else None
-        if favorites is not None:
-            attrs["favorite_beverages"] = list(favorites)
+        attrs.update(self._favorite_attributes())
         if self.session.selected_beverage:
             attrs["selected_beverage"] = self.session.selected_beverage
+            # What this machine can store of the selected recipe (empty:
+            # saving is not supported for it).
+            attrs["savable_params"] = self._savable_params()
         params = self.session.params
         if params is not None:
             attrs.update(
@@ -498,6 +502,24 @@ class CremalinkRecipeSelect(_BaseSelect, RestoreEntity):
                 }
             )
         return attrs or None
+
+    def _savable_params(self) -> list[int]:
+        if self.session.params is None or not keeps_own_favorites(self.device):
+            return self.session.savable_params
+        return savable_params(self.device, self.session.selected_beverage)
+
+    def _favorite_attributes(self) -> dict:
+        """The active profile's favourites and who keeps them."""
+        if self.device.publishes_favorites():
+            own = self.device.favorite_beverages()
+            # No ``favorites_source``: "machine" tells the card that the list
+            # is read-only, but here ``set_favorites`` can write it.
+            return {} if own is None else {"favorite_beverages": own}
+        profile = self.device.current_profile or 1
+        return {
+            "favorites_source": "home_assistant",
+            "favorite_beverages": self._favorites.get(profile),
+        }
 
     async def async_select_option(self, option: str):
         beverage_id = self._options.get(option)

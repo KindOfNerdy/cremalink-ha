@@ -161,10 +161,10 @@ integration exposes:
 - **Settings switches** (device *Configuration* section): beep tone and
   energy saving — boolean flags merged into the shared user-config
   parameter via session-gated `0x90` writes with read-back confirmation.
-- **Recipe select + Brew button**: the single brew surface. Pick any
+- **Recipe select + Brew switch**: the single brew surface. Pick any
   machine-catalogued drink in the *Recipe* select — including Bean
   Adapt drinks (e.g. *Espresso Soul*), which brew with the bean
-  currently selected on the machine — then press *Brew*. The previous
+  currently selected on the machine — then turn on *Brew*. The previous
   per-drink buttons are gone: brewing now flows through the select.
   - **Parameter sliders** (number entities): for the selected recipe,
     the user-adjustable parameters (coffee amount, milk, taste,
@@ -172,13 +172,34 @@ integration exposes:
     preloaded with the values stored under the active profile
     (falling back to machine defaults while the profile read is still
     pending — see the `values_source` attribute). Moving a slider only
-    stages the value — nothing is written to the machine until you
-    press *Brew*, and the adjustment applies to that brew only: it is
-    never persisted on the machine.
+    stages the value — nothing is written to the machine when you move
+    it. A *Brew* applies the adjustment to that brew only; it is not
+    persisted on the machine.
+  - **Recipe status sensor**: reports whether the loaded profile recipe is
+    `standard`, `my_recipe`, `custom`, or `unknown`. The integration
+    derives this from the machine's recipe kind/`INDEX_LENGTH` fact: the
+    app marks a normal profile recipe as `my_recipe` when the machine
+    republishes `INDEX_LENGTH == 4`. It is a read-only machine state, not
+    a mode you can toggle.
+  - **Save recipe button**: explicitly persists the slider values into
+    the active machine profile (the same effective values the next brew
+    would use). The button is available only once the machine-confirmed
+    profile values are loaded — never on the descriptor-default fallback —
+    and only over a local connection. After a confirmed save the pending
+    slider overrides become the new baseline. Saving custom values may
+    make the machine/app classify the profile recipe as a *My Recipe*.
+    BeanAdapt and inversion recipes are not saveable yet because their
+    persistence encoding is unresolved.
+  - **Reset recipe button**: available only for a loaded standard profile
+    recipe classified as `my_recipe`. It asks the machine to restore the
+    default recipe via the app's `DELETE_BEVERAGE` reset path and then
+    refreshes the sliders from the republished recipe. These are the
+    factory defaults, not the values stored before (live-verified on the
+    PrimaDonna Soul); custom slots are intentionally not deleted through this button.
   - **Safety gate:** after you change the recipe or the active profile,
-    the sliders and *Brew* stay unavailable until the values for the
-    new combination are loaded — the machine never brews (or edits)
-    stale values from the previous selection.
+    the sliders, *Brew* and *Save recipe* stay unavailable until the
+    values for the new combination are loaded — the machine never brews
+    (or edits) stale values from the previous selection.
   - **Recipe catalogue, fast and quiet**: the recipe list itself is
     static (no machine traffic). Like the official app, the per-recipe
     bounds and the drink-menu order can be loaded with **one** cloud
@@ -273,7 +294,7 @@ integration exposes:
 > **Migrating from per-drink buttons:** automations or dashboards that
 > called `button.press` on `button.brew_espresso` (etc.) need updating:
 > call `select.select_option` on `select.<machine>_recipe` with the
-> drink name, then `button.press` on `button.<machine>_brew`. Parameter
+> drink name, then `switch.turn_on` on `switch.<machine>_brew`. Parameter
 > overrides can be staged first via `number.set_value` on the
 > `number.<machine>_…` slider entities — or use the single
 > `cremalink_ha.brew` action instead.
