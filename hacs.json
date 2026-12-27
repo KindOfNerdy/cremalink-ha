@@ -1,4 +1,7 @@
 {
   "name": "Cremalink",
-  "homeassistant": "2026.2.3"
+  "homeassistant": "2026.2.3",
+  "zip_release": true,
+  "filename": "cremalink_ha.zip",
+  "hide_default_branch": true
 }
