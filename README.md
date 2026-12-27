@@ -189,7 +189,9 @@ integration exposes:
     slider overrides become the new baseline. Saving custom values may
     make the machine/app classify the profile recipe as a *My Recipe*.
     BeanAdapt and inversion recipes are not saveable yet because their
-    persistence encoding is unresolved.
+    persistence encoding is unresolved. The Eletta Explore does not get
+    this button or *Reset recipe*: use the `cremalink_ha.save_drink`
+    action there.
   - **Reset recipe button**: available only for a loaded standard profile
     recipe classified as `my_recipe`. It asks the machine to restore the
     default recipe via the app's `DELETE_BEVERAGE` reset path and then

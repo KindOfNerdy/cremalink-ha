@@ -327,7 +327,7 @@ class CremalinkRecipeSelect(_BaseSelect, RestoreEntity):
     _attr_entity_category = None  # a control entity, not configuration
     # A static lookup table, not history: keep it out of the recorder.
     _unrecorded_attributes = frozenset(
-        {"option_beverages", "favorite_beverages", "option_icons"}
+        {"option_beverages", "favorite_beverages", "option_icons", "savable_params"}
     )
 
     def __init__(self, coordinator, device, entry, session, favorites):

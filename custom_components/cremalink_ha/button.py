@@ -22,6 +22,7 @@ from .const import (
     NOT_READY_STATUSES,
 )
 from .coordinator import CremalinkCoordinator
+from .eletta_services import keeps_own_favorites
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -38,8 +39,11 @@ async def async_setup_entry(hass, entry, async_add_entities):
     coordinator = data["coordinator"]
     device = data["device"]
     session = data.get("recipe_session")
-    if entry.data.get(CONF_CONNECTION_TYPE) == CONNECTION_CLOUD:
-        # The save and reset buttons only work over LAN: no dead entities.
+    if entry.data.get(CONF_CONNECTION_TYPE) == CONNECTION_CLOUD or keeps_own_favorites(
+        device
+    ):
+        # The save and reset buttons need LAN and a machine they are verified
+        # on (not the Eletta Explore): no dead entities.
         session = None
 
     # Get available commands from the device
@@ -305,7 +309,7 @@ class CremalinkResetRecipeButton(CoordinatorEntity[CremalinkCoordinator], Button
     """Reset the selected standard recipe's machine-managed customization.
 
     The button is only offered while the loaded profile recipe is already
-    classified as ``My Recipe`` (``INDEX_LENGTH >= 4``). Pressing it calls
+    classified as ``My Recipe`` (``INDEX_LENGTH == 4``). Pressing it calls
     the library's guarded ``DELETE_BEVERAGE`` reset path and waits for the
     machine's descriptor-default republish; it never toggles a protocol
     flag directly. Custom recipes are not offered here because their

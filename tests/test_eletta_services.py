@@ -27,7 +27,8 @@ def test_recipe_kind_by_size(size, kind):
 
 @pytest.mark.parametrize(
     ("beverage", "expected"),
-    [(2, [1, 2, 9, 15, 13]), (80, [1, 2, 9, 15, 13]), (50, [2, 13]), (100, [2, 13])],
+    [(2, [1, 2, 9, 15, 13]), (80, [1, 2, 9, 15, 13]), (50, [2, 13]), (100, [2, 13])]
+    + [(200, [])],
 )
 def test_savable_params_of_the_eletta(beverage, expected):
     """Cold and cold to-go drinks keep their amounts."""

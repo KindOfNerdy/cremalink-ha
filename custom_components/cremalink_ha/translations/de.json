@@ -100,7 +100,7 @@
       }
     },
     "button": {
-      "save_recipe": { "name": "Als My Recipe speichern" },
+      "save_recipe": { "name": "Als „My“ speichern" },
       "reset_recipe": { "name": "Standardrezept wiederherstellen" },
       "cmd_americano": { "name": "Zubereiten: Americano" },
       "cmd_brew_over_ice": { "name": "Zubereiten: Kalter Kaffee" },
@@ -290,7 +290,7 @@
         "name": "Rezeptart",
         "state": {
           "standard": "Standard",
-          "my_recipe": "My Recipe",
+          "my_recipe": "My",
           "custom": "Eigenes Rezept",
           "unknown": "Unbekannt"
         }

@@ -244,6 +244,18 @@ class TestSaveRecipeButton:
         uids = {e.unique_id for e in entities}
         assert not uids & {"entry1_save_recipe", "entry1_reset_recipe"}
 
+    async def test_eletta_gets_no_save_and_reset_buttons_over_lan(self, hass):
+        """The library refuses both on that machine family."""
+        _, entities = await setup_entities(
+            hass,
+            make_entry(),
+            make_device(get_commands=list, publishes_favorites=lambda: True),
+            button_mod,
+            FakeMonitorData(status_name="ready"),
+        )
+        uids = {e.unique_id for e in entities}
+        assert not uids & {"entry1_save_recipe", "entry1_reset_recipe"}
+
     async def test_press_requires_loaded_params(self, hass):
         _, button, session, _ = await _setup_save(hass)
         session.select(1)

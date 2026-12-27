@@ -43,7 +43,7 @@ from cremalink.ecam.custom_recipe import (
 )
 from cremalink.domain.device import RecipeParams
 from cremalink.ecam.builder import beverage_type
-from cremalink.ecam.params import PARAMS, to_raw
+from cremalink.ecam.params import PARAMS, is_bean_beverage, to_raw
 from homeassistant.core import HomeAssistant, ServiceCall, SupportsResponse, callback
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import config_validation as cv
@@ -204,6 +204,8 @@ def savable_params(device: Any, beverage_id: int) -> list[int]:
     """Param ids ``save_drink``/``save_recipe`` can store for a drink, for the card."""
     if not keeps_own_favorites(device):
         return list(device.savable_recipe_params(beverage_id))
+    if is_bean_beverage(beverage_id):
+        return []  # kept in their own place, not in the profile's recipes
     fixed = (
         COLD_FIXED_FIELDS
         if beverage_type(beverage_id) in ("cold", "to_go_cold")
@@ -486,6 +488,8 @@ async def _async_save_drink(hass: HomeAssistant, call: ServiceCall) -> None:
     label = await async_drink_label(hass, device, call.data[ATTR_BEVERAGE], beverage_id)
     if CUSTOM_BASE < beverage_id <= CUSTOM_BASE + 6:
         raise ServiceValidationError(f"{label} is a custom recipe: use save_recipe.")
+    if is_bean_beverage(beverage_id):
+        raise ServiceValidationError(f"{label}: Bean Adapt drinks cannot be saved.")
     if beverage_type(beverage_id) in ("cold", "to_go_cold"):
         fixed = [field for field in COLD_FIXED_FIELDS if field in call.data]
         if fixed:
