@@ -327,7 +327,13 @@ class CremalinkRecipeSelect(_BaseSelect, RestoreEntity):
     _attr_entity_category = None  # a control entity, not configuration
     # A static lookup table, not history: keep it out of the recorder.
     _unrecorded_attributes = frozenset(
-        {"option_beverages", "favorite_beverages", "option_icons", "savable_params"}
+        {
+            "option_beverages",
+            "mug_variant_options",
+            "favorite_beverages",
+            "option_icons",
+            "savable_params",
+        }
     )
 
     def __init__(self, coordinator, device, entry, session, favorites):
@@ -339,6 +345,7 @@ class CremalinkRecipeSelect(_BaseSelect, RestoreEntity):
         self._attr_icon = "mdi:coffee-maker-outline"
         self._options: dict[str, int] = {}  # label -> beverage_id
         self._option_icons: dict[str, int] = {}  # custom recipe -> picture index
+        self._mug_variant_ids: set[int] = set()
         self._options_refetched_at = 0.0
         self._catalog_signal = catalog_ready_signal(entry.entry_id)
 
@@ -431,7 +438,15 @@ class CremalinkRecipeSelect(_BaseSelect, RestoreEntity):
             commands.setdefault(int(spec["beverage_id"]), command)
         options: dict[str, int] = {}
         icons: dict[str, int] = {}
+        mug_variant_ids: set[int] = set()
         for bev in beverages:
+            # A mug size of another drink is offered only when the machine
+            # publishes a recipe for it; unknown (no snapshot yet) or absent
+            # keeps it out, the base drink is there either way.
+            if self.device.is_mug_variant(bev.bev_id):
+                if self.device.has_recipe(bev.bev_id) is not True:
+                    continue
+                mug_variant_ids.add(bev.bev_id)
             # Map drinks use their command as option; Home Assistant shows
             # it in the user's language via entity.select.recipe.state.
             # Custom recipes keep the name given on the machine.
@@ -456,6 +471,7 @@ class CremalinkRecipeSelect(_BaseSelect, RestoreEntity):
                 icons.setdefault(option, icons_by_id[bev.bev_id])
         self._options = options
         self._option_icons = icons
+        self._mug_variant_ids = mug_variant_ids
         # The priming task can outrun entity attachment (hass is None
         # until added) — the next coordinator update writes state then.
         if self.hass is not None:
@@ -481,12 +497,21 @@ class CremalinkRecipeSelect(_BaseSelect, RestoreEntity):
         # ``option_beverages``: option -> beverage id, in the order of the
         # machine's drink menu, so cards can group drinks the way the app
         # and the machine do (hot / cold / to go / custom ids).
-        attrs = {"option_beverages": dict(self._options)} if self._options else {}
+        # ``mug_variant_options``: the options that are the mug size of another drink.
+        attrs = {}
+        if self._options:
+            attrs["option_beverages"] = dict(self._options)
+            attrs["mug_variant_options"] = [
+                option
+                for option, bid in self._options.items()
+                if bid in self._mug_variant_ids
+            ]
         # ``option_icons``: custom recipe -> the picture index the machine stores
         # with it (the app maps it to one of its drink pictures).
         if self._option_icons:
             attrs["option_icons"] = dict(self._option_icons)
-        attrs.update(self._favorite_attributes())
+        if self._options:
+            attrs.update(self._favorite_attributes())
         if self.session.selected_beverage:
             attrs["selected_beverage"] = self.session.selected_beverage
             # What this machine can store of the selected recipe (empty:
