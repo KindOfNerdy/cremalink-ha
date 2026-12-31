@@ -550,9 +550,8 @@ class CremalinkRecipeSelect(_BaseSelect, RestoreEntity):
         beverage_id = self._options.get(option)
         if beverage_id is None:
             raise ValueError(f"unknown recipe option {option!r}")
-        # Choosing a drink comes before brewing it: register in time.
-        self.coordinator.note_activity()
         self.session.select(beverage_id)
+        self.coordinator.note_activity()
         self.async_write_ha_state()
         await self.session.async_ensure_params(self.hass, self.coordinator)
         # Persist immediately — the 15-min persist cycle could lose a

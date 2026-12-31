@@ -130,11 +130,6 @@ integration exposes:
   reads "Offline", the power switch is unknown and commands are refused with
   a clear message instead of waiting for the machine. The cloud notices an
   outage only after a few minutes; until then "Not reporting" covers it.
-- **Connection to the machine** (cloud): like the app, which only stays
-  connected while it is open, Home Assistant keeps its connection to the
-  machine alive for 10 minutes after a command, an action or choosing or
-  adjusting a drink, then lets it lapse. The first command after a longer
-  break connects again first and can take up to about half a minute.
 - **Grounds container**: its warning also clears when the fill level among
   the counters drops after the last status, so it does not stay on while
   the machine is not reporting.
@@ -161,6 +156,12 @@ integration exposes:
 - **Settings switches** (device *Configuration* section): beep tone and
   energy saving — boolean flags merged into the shared user-config
   parameter via session-gated `0x90` writes with read-back confirmation.
+- **Connection to the machine** (cloud machines with an app-id
+  registration, e.g. the ECAM452): Home Assistant renews its registration
+  for 10 minutes after a command or after choosing or adjusting a drink,
+  as long as the machine is on. The machine then drops it about 5 minutes
+  later, and the De'Longhi app can connect again. The first command after
+  a longer break registers first and can take up to about half a minute.
 - **Recipe select + Brew switch**: the single brew surface. Pick any
   machine-catalogued drink in the *Recipe* select — including Bean
   Adapt drinks (e.g. *Espresso Soul*), which brew with the bean

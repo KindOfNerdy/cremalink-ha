@@ -330,7 +330,7 @@ async def test_an_action_keeps_the_registration_warm(hass):
     # Every action counts as use of the machine, like the open app.
     device_id, _, _ = await _setup(hass)
     data = next(iter(hass.data[DOMAIN].values()))
-    assert data["coordinator"]._keep_alive_until == 0.0
+    assert data["coordinator"]._keep_alive_until is None
 
     before = time.monotonic()
     await _save(hass, device_id, water=50)
@@ -355,4 +355,4 @@ async def test_refreshing_the_recipe_list_is_no_use(hass):
     )
 
     assert refreshed == [1]
-    assert data["coordinator"]._keep_alive_until == 0.0
+    assert data["coordinator"]._keep_alive_until is None

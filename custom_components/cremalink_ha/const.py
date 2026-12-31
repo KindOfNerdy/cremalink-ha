@@ -93,11 +93,6 @@ CONNECTION_CHECK_SECONDS = 60
 #: 30 s, a brew ~28 s); the app waits up to 60 s for power-on.
 REPLY_TIMEOUT_SECONDS = 90
 
-#: How long after the last command or recipe choice the app-id registration
-#: is kept warm. Like the app, which refreshes it only while it is open, so
-#: nothing is sent to a machine nobody uses.
-KEEP_ALIVE_AFTER_ACTIVITY_SECONDS = 10 * 60
-
 #: Auto-off option index -> minutes (param 0x003E). Unknown index: the longest.
 AUTO_OFF_MINUTES = {0: 15, 1: 30, 2: 60, 3: 180}
 
@@ -185,6 +180,12 @@ TRANSLATED_COMMANDS = frozenset(
 #: ``going_to_sleep`` is deliberately absent — the transition into standby
 #: must not grey the buttons out, only reaching standby does.
 BUTTON_UNAVAILABLE_STATUSES = (STANDBY_STATUSES - {"going_to_sleep"}) | {"waking_up"}
+
+
+#: How long after the last use from Home Assistant the app-id registration is
+#: kept alive (cloud). The De'Longhi app cannot connect meanwhile, so it must
+#: not be kept for good.
+KEEP_ALIVE_AFTER_ACTIVITY_SECONDS = 10 * 60
 
 
 #: Machine settings Home Assistant exposes as entities. The coordinator polls

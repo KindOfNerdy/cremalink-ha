@@ -154,9 +154,9 @@ class CremalinkCoordinator(DataUpdateCoordinator[MonitorView]):
         # Frame time that a command found unanswered; cleared by any newer frame.
         self._unanswered_frame: object | None = None
         self._unanswered = False
-        # Monotonic end of the window after a command in which the app-id
-        # registration is kept warm (see ``note_activity``).
-        self._keep_alive_until = 0.0
+        #: monotonic deadline until which the app-id registration is kept
+        #: alive; every use of the machine from HA moves it (`note_activity`).
+        self._keep_alive_until: float | None = None
         # Cloud connection state of the Wi-Fi module (None = unknown or LAN).
         self.cloud_online: bool | None = None
         self._connection_checked_at: float | None = None
@@ -176,11 +176,10 @@ class CremalinkCoordinator(DataUpdateCoordinator[MonitorView]):
         self.note_activity()
 
     def note_activity(self) -> None:
-        """Note a command or a step towards one (choosing a recipe).
+        """Someone uses the machine from HA: keep the registration alive.
 
-        Like the app, which refreshes the registration only while it is open,
-        the registration is kept warm for a while after this and then left to
-        lapse; the next command registers again.
+        Called for commands and for choosing or adjusting a drink, so the
+        machine is already registered when the brew command follows.
         """
         self._keep_alive_until = time.monotonic() + KEEP_ALIVE_AFTER_ACTIVITY_SECONDS
 
@@ -262,13 +261,11 @@ class CremalinkCoordinator(DataUpdateCoordinator[MonitorView]):
         )
 
     async def _async_slow_lanes(self) -> None:
-        """Keep registration warm, profile read-back, settings and statistics."""
-        keep_alive = getattr(self.device, "keep_registration_alive", None)
-        if keep_alive is not None and self._keep_alive_due():
-            try:
-                await self.hass.async_add_executor_job(keep_alive)
-            except (OSError, ValueError, RuntimeError) as err:
-                _LOGGER.debug("registration keep-alive failed: %s", err)
+        """Registration, profile, settings and statistics, then notify entities."""
+        if self._keep_alive_due():
+            # Paces itself, only logs errors and does nothing on machines
+            # without an app-id registration.
+            await self.hass.async_add_executor_job(self.device.keep_registration_alive)
         refresh_profile = getattr(self.device, "refresh_current_profile", None)
         if refresh_profile is not None:
             try:
@@ -334,7 +331,8 @@ class CremalinkCoordinator(DataUpdateCoordinator[MonitorView]):
         while the machine does not report – then it may long be off.
         """
         if (
-            time.monotonic() >= self._keep_alive_until
+            self._keep_alive_until is None
+            or time.monotonic() >= self._keep_alive_until
             or self.no_response
             or self.offline
         ):
