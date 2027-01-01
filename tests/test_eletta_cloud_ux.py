@@ -5,6 +5,10 @@ import time
 
 from custom_components.cremalink_ha import binary_sensor as binary_sensor_mod
 from custom_components.cremalink_ha import switch as switch_mod
+from custom_components.cremalink_ha.const import DOMAIN
+from cremalink.devices import load_device_map
+from cremalink.ecam.monitor_bits import switch_bits
+from homeassistant.helpers import entity_registry as er
 
 from tests.helpers import (
     FakeMonitorData,
@@ -52,6 +56,60 @@ class TestMonitorBitPolicy:
             hass, make_entry(), make_device(), binary_sensor_mod, monitor=_standby()
         )
         assert "entry1_switch_choco_tank_present" in {e.unique_id for e in entities}
+
+
+class TestMilkCarafes:
+    """Bit 8 is the hot and bit 11 the cold carafe where the map says so."""
+
+    @staticmethod
+    def _eletta():
+        policy = load_device_map("ECAM452")["monitor_bits"]
+        device = make_device(monitor_bits=policy)
+        device.switch_bits = switch_bits(policy["switch_names"])
+        return device
+
+    async def test_the_documented_bit_is_named_the_hot_carafe(self, hass):
+        _, entities = await setup_entities(
+            hass, make_entry(), self._eletta(), binary_sensor_mod, monitor=_standby()
+        )
+        by_id = {e.unique_id: e.translation_key for e in entities}
+        assert by_id["entry1_switch_milk_carafe_present"] == "switch_milk_carafe_hot"
+        assert (
+            by_id["entry1_switch_milk_carafe_cold_present"]
+            == "switch_milk_carafe_cold_present"
+        )
+        assert "entry1_switch_choco_tank_present" not in by_id
+
+    async def test_other_models_keep_the_documented_name(self, hass):
+        _, entities = await setup_entities(
+            hass, make_entry(), make_device(), binary_sensor_mod, monitor=_standby()
+        )
+        by_id = {e.unique_id: e.translation_key for e in entities}
+        assert (
+            by_id["entry1_switch_milk_carafe_present"] == "switch_milk_carafe_present"
+        )
+
+    async def test_earlier_entries_keep_their_entity_ids(self, hass):
+        ent_reg = er.async_get(hass)
+        before = {
+            new: ent_reg.async_get_or_create(
+                "binary_sensor", DOMAIN, f"entry1_switch_{old}"
+            ).entity_id
+            for old, new in (
+                ("milk_carafe_hot", "milk_carafe_present"),
+                ("milk_carafe_cold", "milk_carafe_cold_present"),
+            )
+        }
+        await setup_entities(
+            hass, make_entry(), self._eletta(), binary_sensor_mod, monitor=_standby()
+        )
+        for new, entity_id in before.items():
+            assert (
+                ent_reg.async_get_entity_id(
+                    "binary_sensor", DOMAIN, f"entry1_switch_{new}"
+                )
+                == entity_id
+            )
 
 
 class TestPowerSwitchPendingState:

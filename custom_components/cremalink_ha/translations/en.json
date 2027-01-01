@@ -306,7 +306,7 @@
       "switch_milk_carafe_present": { "name": "Milk Carafe Present" },
       "switch_milk_carafe_hot": { "name": "Hot milk carafe attached" },
       "switch_milk_carafe_hot_clean": { "name": "Hot milk carafe on clean" },
-      "switch_milk_carafe_cold": { "name": "Cold milk carafe attached" },
+      "switch_milk_carafe_cold_present": { "name": "Cold milk carafe attached" },
       "switch_milk_carafe_cold_clean": { "name": "Cold milk carafe on clean" },
       "switch_choco_tank_present": { "name": "Chocolate Tank Present" },
       "switch_clean_knob": { "name": "Knob on clean" },

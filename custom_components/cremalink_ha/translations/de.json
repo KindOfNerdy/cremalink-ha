@@ -180,7 +180,7 @@
       "switch_milk_carafe_present": { "name": "Milchkaraffe eingesetzt" },
       "switch_milk_carafe_hot": { "name": "Heiße Milchkaraffe dran" },
       "switch_milk_carafe_hot_clean": { "name": "Heiße Milchkaraffe auf Reinigen" },
-      "switch_milk_carafe_cold": { "name": "Kalte Milchkaraffe dran" },
+      "switch_milk_carafe_cold_present": { "name": "Kalte Milchkaraffe dran" },
       "switch_milk_carafe_cold_clean": { "name": "Kalte Milchkaraffe auf Reinigen" },
       "switch_choco_tank_present": { "name": "Schokoladenbehälter eingesetzt" },
       "switch_clean_knob": { "name": "Rädchen auf Reinigen" },

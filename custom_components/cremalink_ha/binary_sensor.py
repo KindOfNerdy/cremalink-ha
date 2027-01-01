@@ -18,7 +18,7 @@ from .const import (
     device_info,
 )
 from .coordinator import CremalinkCoordinator
-from .registry import remove_entities
+from .registry import migrate_unique_ids, remove_entities
 
 #: Monitor predicates: (key, icon, device class). Names come from the entity
 #: translations, keyed by ``key``.
@@ -43,6 +43,12 @@ _PRIMARY_BINARY_KEYS = {
     "is_watertank_empty",
     "is_waste_container_full",
     "is_waste_container_missing",
+}
+
+#: Earlier keys of switch bits; the registry entries keep their entity ids.
+_RENAMED_SWITCH_BITS = {
+    "milk_carafe_hot": "milk_carafe_present",
+    "milk_carafe_cold": "milk_carafe_cold_present",
 }
 
 
@@ -72,6 +78,10 @@ async def async_setup_entry(hass, entry, async_add_entities):
     switch_table = getattr(coordinator.device, "switch_bits", None) or SWITCH_BITS
     excluded = set(excluded_bits(coordinator.device))
     disabled = set(policy.get("disabled_by_default") or ())
+    # A model with a cold carafe of its own: the documented bit is the hot one.
+    two_carafes = any(
+        bit.key == "milk_carafe_cold_present" for bit in switch_table.values()
+    )
     for bit in switch_table.values():
         if bit.key in excluded:
             continue
@@ -84,6 +94,9 @@ async def async_setup_entry(hass, entry, async_add_entities):
                 "mdi:toggle-switch-outline",
                 None,
                 enabled_default=bit.common and bit.key not in disabled,
+                translation_key="switch_milk_carafe_hot"
+                if two_carafes and bit.key == "milk_carafe_present"
+                else None,
             )
         )
     for bit in ALARM_BITS.values():
@@ -107,6 +120,15 @@ async def async_setup_entry(hass, entry, async_add_entities):
     ):
         entities.append(CremalinkCloudConnectionSensor(coordinator, entry))
 
+    # Bits 8 and 11 had other keys before the library named them.
+    migrate_unique_ids(
+        hass,
+        "binary_sensor",
+        {
+            f"{entry.entry_id}_switch_{old}": f"{entry.entry_id}_switch_{new}"
+            for old, new in _RENAMED_SWITCH_BITS.items()
+        },
+    )
     async_add_entities(entities)
     # Excluded bits and documented switch bits this model names differently.
     renamed = {bit.key for bit in SWITCH_BITS.values()} - {
@@ -220,7 +242,15 @@ class CremalinkBitSensor(CremalinkBinarySensor):
     """One documented switch/alarm bit of the monitor frame (diagnostic)."""
 
     def __init__(
-        self, coordinator, entry, source, bit, icon, dev_class, enabled_default=None
+        self,
+        coordinator,
+        entry,
+        source,
+        bit,
+        icon,
+        dev_class,
+        enabled_default=None,
+        translation_key=None,
     ):
         """Initialize the bit sensor.
 
@@ -231,8 +261,12 @@ class CremalinkBitSensor(CremalinkBinarySensor):
             bit: The :class:`~cremalink.ecam.monitor_bits.BitDef`.
             icon: The icon for the sensor.
             dev_class: The device class of the sensor.
+            enabled_default: Whether it starts enabled, default ``bit.common``.
+            translation_key: Another name than the one of the bit's key.
         """
         super().__init__(coordinator, entry, f"{source}_{bit.key}", icon, dev_class)
+        if translation_key is not None:
+            self._attr_translation_key = translation_key
         self._source = source
         self._bit_key = bit.key
         self._attr_entity_registry_enabled_default = (
